@@ -1,0 +1,79 @@
+name: Build Kabuda Canvas Desktop
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (X.Y.Z)"
+        required: false
+        default: "2.9.0"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    name: Build macOS (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            os: macos-15
+          - arch: x64
+            os: macos-15-intel
+    env:
+      appVersion: ${{ inputs.version || '2.9.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - name: Install dependencies
+        run: bun install --frozen-lockfile || bun install
+      - name: Build macOS startup libs (Intel x64)
+        if: matrix.arch == 'x64'
+        run: bun packages/startup/scripts/buildMac.ts
+      - name: Build & package macOS desktop app
+        run: bun run package:desktop
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kabuda-canvas-macos-${{ matrix.arch }}
+          path: |
+            build/desktop/artifacts/**/*
+          if-no-files-found: error
+
+  build-windows:
+    name: Build Windows (x64)
+    runs-on: windows-latest
+    env:
+      appVersion: ${{ inputs.version || '2.9.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - name: Install dependencies
+        run: bun install --frozen-lockfile || bun install
+      - name: Build Windows desktop app / installer
+        shell: pwsh
+        run: |
+          if (Get-Command makensis -ErrorAction SilentlyContinue) {
+            bun run package:desktop
+          } else {
+            Write-Host "NSIS not installed; running build:desktop without installer packaging"
+            bun run build:desktop
+          }
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kabuda-canvas-windows-x64
+          path: |
+            build/desktop/artifacts/**/*
+            build/desktop/app/**/*
+          if-no-files-found: error
