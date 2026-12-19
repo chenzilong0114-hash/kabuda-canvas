@@ -60,7 +60,7 @@ const balanceText = computed(() => {
 let controller: AbortController | undefined;
 
 function formatMoney(value?: number) {
-  return typeof value === "number" && Number.isFinite(value) ? `${numberFormat.value.format(value)} 积分` : "—";
+  return typeof value === "number" && Number.isFinite(value) ? `¥${numberFormat.value.format(value)}` : "—";
 }
 
 async function refreshPreview() {

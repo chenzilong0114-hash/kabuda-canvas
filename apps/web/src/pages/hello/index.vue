@@ -20,7 +20,7 @@
       </div>
       <div v-else class="welcomeContent">
         <h1 id="welcomeTitle">Kabuda 无限画布</h1>
-        <p class="description">登录 Kabuda AI 账号或粘贴 sk-... 密钥，一键解锁 18 款视频、8 款旗舰生图、4 款音频音乐与 19 款多模态推理（共 49 款 · DeepSeek V4 全系官方 5 折）。</p>
+        <p class="description">登录 Kabuda AI 账号或粘贴 sk-... 密钥，一键解锁 21 款视频（含即梦 2.6 / 2.6 Flash）、8 款旗舰生图、4 款音频音乐与 19 款多模态推理（共 52 款 · 人民币明码实结 · DeepSeek V4 官方 5 折）。</p>
         <accountPanel v-if="!loggedIn" class="accountContent" @loggedIn="startWithAccount" />
         <el-button v-else class="startButton" type="primary" :loading="saving" @click="completeSetup">开始使用</el-button>
         <div class="secondaryActions">

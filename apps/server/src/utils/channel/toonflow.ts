@@ -62,8 +62,8 @@ import type {
   WalletPresentation,
 } from "./types";
 
-// 1 积分 = 1 毛钱 (¥0.10) = 50,000 NewAPI 内部额度（1 元 = 500,000 额度 = 10 积分）
-const quotaPerCny = 50000;
+// 人民币实结：¥1.00 = 500,000 NewAPI 内部额度
+const quotaPerCny = 500000;
 const sessionPrefix = "kb1.";
 
 type KabudaSession = {
@@ -380,9 +380,9 @@ export class Toonflow implements Channel {
       {
         id: "kabudaAi",
         name: "Kabuda AI 官方算力枢纽",
-        description: `一站驱动 18 款全明星视频、8 款旗舰生图、4 款音频音乐与 19 款多模态推理模型（DeepSeek V4 全系官方 5 折 · 24h 通价，${this.baseUrl}）`,
+        description: `一站驱动 21 款全明星视频（含即梦 Seedance 2.6 / 2.6 Flash）、8 款旗舰生图、4 款音频音乐与 19 款多模态推理模型（共 52 款 · 人民币明码实结 · DeepSeek V4 全系官方 5 折，${this.baseUrl}）`,
         updateTime: Date.now(),
-        version: "2.9.0",
+        version: "2.10.0",
       },
     ];
   }
@@ -397,7 +397,7 @@ export class Toonflow implements Channel {
       name: "Kabuda AI 官方算力枢纽",
       description: `Kabuda AI 统一多模态算力网关 (${this.baseUrl})`,
       updateTime: Date.now(),
-      version: "2.9.0",
+      version: "2.10.0",
       source,
     };
   }
@@ -737,7 +737,7 @@ export class Toonflow implements Channel {
   }
 
   async createWalletPayment(_params: WalletPaymentParams): Promise<WalletPayment> {
-    fail(`请使用上方兑换码秒充，或点击前往官方充值站 (${kabudaRechargeShopUrl}) 购买积分卡`);
+    fail(`请使用上方兑换码秒充，或点击前往官方充值站 (${kabudaRechargeShopUrl}) 购买充值卡`);
   }
 
   async getWalletPaymentStatus(_orderNumber: string): Promise<WalletPaymentStatus> {

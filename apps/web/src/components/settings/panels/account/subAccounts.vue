@@ -68,8 +68,8 @@
           <el-form-item label="额度设置">
             <el-segmented v-model="createForm.quotaType" class="formSwitch" :options="quotaOptions" block aria-label="额度设置" />
           </el-form-item>
-          <el-form-item v-if="createForm.quotaType === 1" label="可用积分上限">
-            <el-input-number v-model="createForm.balance" :min="0" :controls="false" placeholder="请输入积分上限" />
+          <el-form-item v-if="createForm.quotaType === 1" label="可用金额上限（元）">
+            <el-input-number v-model="createForm.balance" :min="0" :controls="false" placeholder="请输入金额上限（元）" />
           </el-form-item>
           <el-form-item label="有效期">
             <el-segmented v-model="createForm.expirationType" class="formSwitch" :options="expirationOptions" block aria-label="有效期设置" />
@@ -134,7 +134,7 @@ let removeRequest: AbortController | undefined;
 let deleteConfirmation: AbortController | undefined;
 
 function formatMoney(value: number) {
-  return `${pointsFormat.format(value)} 积分`;
+  return `¥${pointsFormat.format(value)}`;
 }
 
 function formatTime(value: number) {

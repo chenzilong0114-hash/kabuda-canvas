@@ -44,7 +44,7 @@
       </div>
       <div class="guideStep">
         <strong>2. 多图参考与精修能力</strong>
-        <p>在「图片生成」节点连接基准图：<code>banana-3</code> 支持最多 14 图锁脸与画风，<code>gpt-image-2.6-sunburst-特价</code> 支持 0.9 积分/张 4K 语义改图，节点顶部自带涂抹重画、3D 调光、3D 更换视角与分格切图。</p>
+        <p>在「图片生成」节点连接基准图：<code>banana-3</code> 支持最多 14 图锁脸与画风，<code>gpt-image-2.6-sunburst-特价</code> 支持 ¥0.09/张 4K 语义改图，节点顶部自带涂抹重画、3D 调光、3D 更换视角与分格切图。</p>
       </div>
       <div class="guideStep">
         <strong>3. 多维视觉一致性检查与一键修复</strong>

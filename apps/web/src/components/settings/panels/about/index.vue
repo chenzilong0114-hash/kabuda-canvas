@@ -6,7 +6,7 @@
         <h3>Kabuda AI · 无限画布专业制图版</h3>
         <div class="brandMeta">
           <span v-if="currentVersion">v{{ currentVersion }}</span>
-          <el-tag type="success" size="small" round>Kabuda Gateway v2.9</el-tag>
+          <el-tag type="success" size="small" round>Kabuda Gateway v2.10</el-tag>
         </div>
       </div>
     </div>
@@ -16,7 +16,7 @@
         <icon-sparkles class="studioIcon" :size="22" aria-hidden="true" />
         <div class="studioInfo">
           <span class="studioTitle">Kabuda AI 官方多模态算力枢纽</span>
-          <span class="studioDesc">https://39.96.211.22 · 18 款视频 + 8 款生图 + 4 款音频音乐 + 19 款多模态推理（共 49 款 · DeepSeek V4 全系官方 5 折）</span>
+          <span class="studioDesc">https://39.96.211.22 · 21 款视频（含 Seedance 2.6 / 2.6 Flash）+ 8 款生图 + 4 款音频音乐 + 19 款多模态推理（共 52 款 · 人民币实结 · DeepSeek V4 全系官方 5 折）</span>
         </div>
         <icon-external-link class="externalIcon" :size="16" aria-hidden="true" />
       </a>
@@ -60,8 +60,8 @@ import { desktopUpdateSnapshot as snapshot } from "@/stores/desktopUpdate";
 
 const clientBuild = ref<{ version: string; channel: string }>();
 const currentVersion = computed(() => actualPlatform.isDesktop && actualPlatform.isRemoteConnection
-  ? clientBuild.value?.version || "2.9.0"
-  : snapshot.value?.version || import.meta.env.appVersion || "2.9.0");
+  ? clientBuild.value?.version || "2.10.0"
+  : snapshot.value?.version || import.meta.env.appVersion || "2.10.0");
 const controller = new AbortController();
 
 onMounted(async () => {

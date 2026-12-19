@@ -76,7 +76,7 @@
         <dl class="detailFields">
           <div class="fullWidth"><dt>任务 ID</dt><dd>{{ selectedRecord.taskId }}</dd></div>
           <div v-if="selectedRecord.keyName"><dt>凭证名称</dt><dd>{{ selectedRecord.keyName }}</dd></div>
-          <div><dt>消耗积分</dt><dd>{{ formatAmount(selectedRecord.amount) }}</dd></div>
+          <div><dt>消费金额</dt><dd>{{ formatAmount(selectedRecord.amount) }}</dd></div>
           <div><dt>耗时</dt><dd>{{ selectedRecord.duration === null ? "" : `${numberFormat.format(selectedRecord.duration)} 秒` }}</dd></div>
           <div><dt>创建时间</dt><dd>{{ formatTime(selectedRecord.createdAt) }}</dd></div>
           <div><dt>完成时间</dt><dd>{{ formatTime(selectedRecord.completedAt) }}</dd></div>
@@ -173,7 +173,7 @@ function statusType(status: number) {
 }
 
 function formatAmount(value: number | null) {
-  return value === null ? "" : `${numberFormat.format(value)} 积分`;
+  return value === null ? "" : `¥${numberFormat.format(value)}`;
 }
 
 function formatTime(value: number | null) {

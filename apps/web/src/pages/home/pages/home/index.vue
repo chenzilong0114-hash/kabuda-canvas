@@ -5,7 +5,7 @@
         <el-image class="brandLogo" :src="logoUrl" fit="contain" alt="Kabuda AI" />
         <div class="brandTitles">
           <h1>Kabuda 视觉与视频无限画布</h1>
-          <p class="brandSubtitle">18 款全明星在线视频 × 8 款旗舰生图 × 4 款音频音乐 × 19 款多模态推理（DeepSeek V4 全系官方 5 折）· 1 积分 = 1 毛钱</p>
+          <p class="brandSubtitle">21 款全明星在线视频（含即梦 2.6 / 2.6 Flash）× 8 款旗舰生图 × 4 款音频音乐 × 19 款多模态推理（共 52 款 · DeepSeek V4 官方 5 折）· 人民币明码实结</p>
         </div>
       </div>
       <div class="promptArea">
@@ -56,9 +56,9 @@
 
     <section class="matrixSection" aria-labelledby="kabudaMatrixTitle">
       <div class="sectionHeader">
-        <h2 id="kabudaMatrixTitle">精选御三家与全明星视频/生图阵容（1 积分 = ¥0.10）</h2>
+        <h2 id="kabudaMatrixTitle">精选御三家与全明星视频/生图阵容（人民币明码实结 · 直省 50%–97%）</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <a class="studioLink" href="https://wzyp.cn/shop/VU18KPD5" target="_blank" rel="noopener noreferrer">购买积分卡<icon-chevron-right :size="15" aria-hidden="true" /></a>
+          <a class="studioLink" href="https://wzyp.cn/shop/VU18KPD5" target="_blank" rel="noopener noreferrer">购买充值卡<icon-chevron-right :size="15" aria-hidden="true" /></a>
           <a class="studioLink" href="https://39.96.211.22/" target="_blank" rel="noopener noreferrer">算力控制台<icon-chevron-right :size="15" aria-hidden="true" /></a>
         </div>
       </div>
@@ -120,8 +120,8 @@ let attachmentDragDepth = 0;
 const quickPresets = [
   {
     title: "角色定妆 + 一键转电影级有声视频",
-    badge: "Seedance 2.5 · 万相 3.0",
-    prompt: "请在画布上搭建完整的「角色定妆 -> 一致性质检 -> 动态有声视频」工作流：先用 banana-3 生成角色定妆基准图与分镜首帧，通过「一致性检查」节点核验无误后，连接到「视频生成」节点（使用 jimeng-seedance-2.5 或 wan3.0）直出有声电影分镜视频。",
+    badge: "Seedance 2.6 · 万相 3.0",
+    prompt: "请在画布上搭建完整的「角色定妆 -> 一致性质检 -> 动态有声视频」工作流：先用 banana-3 生成角色定妆基准图与分镜首帧，通过「一致性检查」节点核验无误后，连接到「视频生成」节点（使用 jimeng-seedance-2.6 或 jimeng-seedance-2.6-flash）直出有声电影分镜视频。",
   },
   {
     title: "角色三视图 + 连续多场景一致套图",
@@ -130,7 +130,7 @@ const quickPresets = [
   },
   {
     title: "电商商品精修换景 + Logo零变形核验",
-    badge: "GPT Image 2.6 · 0.9积分",
+    badge: "GPT Image 2.6 · ¥0.09/张",
     prompt: "请在画布上搭建电商商品换景精修工作流：以商品原图为基准锚点，使用 gpt-image-2.6-sunburst-特价 生成3张不同高级光影棚拍场景图（4K），并连接「一致性检查」节点严格审查商品结构与Logo文字零变形。",
   },
   {
@@ -142,40 +142,40 @@ const quickPresets = [
 
 const modelCards = [
   {
-    id: "jimeng-seedance-2.5-flash / happywan-20s",
-    name: "18 款全明星在线视频",
-    role: "视频旗舰主力",
-    price: "1.0 积分/秒起",
-    desc: "即梦 Seedance 2.5 Flash (2.4–3.6/s)、万相 HappyWan 40s 一口价 (50积分)、可灵 V4.5 (45s)、海螺 H3、AI 去水印等全接入。",
+    id: "jimeng-seedance-2.6-flash / jimeng-seedance-2.6",
+    name: "21 款全明星在线视频",
+    role: "即梦 2.6 新品上线",
+    price: "¥0.10/秒起",
+    desc: "即梦 Seedance 2.6 Flash (30s 仅 ¥6) / 2.6 全能 (¥0.80/s 0加价)、万相 40s (¥5)、海螺 H3 (¥0.10/s)、可灵 V4.5 (45s) 全接入。",
   },
   {
     id: "banana-3",
     name: "Google 纳米香蕉 3（8K）",
     role: "角色/画风锁脸旗舰",
-    price: "2.7 积分/张",
+    price: "¥0.27/张",
     desc: "支持 1K–8K 输出、14 种画幅与最多 14 张参考图，多角色锁脸与服装纹理连续性天花板。",
   },
   {
     id: "gpt-image-2.6-sunburst-特价",
     name: "OpenAI GPT Image 2.6",
-    role: "4K 同价指令精修",
-    price: "0.9 积分/张",
-    desc: "1K/2K/4K 全档位同价仅 0.9 积分，擅长复杂空间构图、多图融合编辑与商业光影精修。",
+    role: "4K 同价省 92%",
+    price: "¥0.09/张",
+    desc: "1K/2K/4K 全档位同价仅 ¥0.09/张（比官方 4K 立省 92%–97%），擅长多图融合编辑与商业精修。",
   },
   {
     id: "deepseek-v4.1-flash / claude-opus-5-5",
     name: "19 款多模态推理与裁判",
     role: "DeepSeek 全系 5 折 · 御三家最新",
-    price: "4.5 积分/M起",
-    desc: "DeepSeek V4 全系官方 5 折 · 24h 通价（Flash 10/40 · Pro 45/135），同步 GPT-6.3 / Claude 5.5 / Gemini 4 / Coze 2.2 全模态。",
+    price: "¥0.45/M起",
+    desc: "DeepSeek V4 全系官方 5 折 · 24h 通价（Flash ¥1/¥4 · Pro ¥4.5/¥13.5），同步 GPT-6.3 / Claude 5.5 / Gemini 4 / Coze 2.2 全模态。",
   },
 ];
 
 const placeholderPhrases = [
-  "拖入基准设定图，开启苹果级丝滑视觉与视频创作流…",
-  "用即梦 Seedance 2.5 / 万相 HappyWan 40s / 可灵 V4.5 将定妆分镜一键化为有声大片…",
-  "使用 Google 纳米香蕉 3 生成 8K 角色三视图与连续场景套图…",
-  "用 OpenAI GPT Image 2.6 4K 精准改图（仅 0.9 积分/张）…",
+  "拖入基准设定图，开启专业级视觉与视频创作流…",
+  "用即梦 Seedance 2.6 / 2.6 Flash（30s 仅 ¥6）或万相 40s（¥5）一键出有声大片…",
+  "使用 Google 纳米香蕉 3 生成 8K 角色三视图与连续场景套图（¥0.27/张）…",
+  "用 OpenAI GPT Image 2.6 4K 精准改图（仅 ¥0.09/张，比官方省 92%）…",
   "连接「一致性检查」节点，让 Gemini 4 Hydrogen 逐项找茬并一键派生修复…",
 ];
 const promptPlaceholder = ref(translate(placeholderPhrases[0]!));

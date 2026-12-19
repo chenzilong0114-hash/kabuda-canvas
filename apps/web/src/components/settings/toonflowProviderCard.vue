@@ -43,7 +43,7 @@
         <img class="catalogLogo" :src="logoUrl" alt="" />
         <div class="catalogTitle">
           <h2 :id="titleId">Kabuda AI 模型矩阵</h2>
-          <span>{{ scope === "text" ? "19 款多模态推理（御三家最新 + DeepSeek V4 全系官方 5 折 · Coze 2.2 Turbo）" : "8 款旗舰生图 + 18 款全明星视频 + 4 款音频音乐模型" }}</span>
+          <span>{{ scope === "text" ? "19 款多模态推理（御三家最新 + DeepSeek V4 全系官方 5 折 · Coze 2.2 Turbo）" : "8 款旗舰生图 + 21 款全明星视频（含即梦 2.6 / 2.6 Flash）+ 4 款音频音乐模型" }}</span>
         </div>
       </div>
     </template>

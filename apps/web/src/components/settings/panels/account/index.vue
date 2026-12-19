@@ -8,7 +8,7 @@
           <p v-if="account.contact">{{ account.contact }}</p>
         </div>
         <div class="profileActions">
-          <el-button tag="a" href="https://wzyp.cn/shop/VU18KPD5" target="_blank" rel="noopener noreferrer" text type="primary" :icon="IconCreditCard">购买积分卡</el-button>
+          <el-button tag="a" href="https://wzyp.cn/shop/VU18KPD5" target="_blank" rel="noopener noreferrer" text type="primary" :icon="IconCreditCard">购买充值卡</el-button>
           <el-button tag="a" href="https://39.96.211.22/" target="_blank" rel="noopener noreferrer" text type="primary" :icon="IconExternalLink">Kabuda 控制台</el-button>
           <el-button text :icon="IconRefresh" :loading="overviewLoading" :disabled="loggingOut" @click="refreshAccount">刷新同步</el-button>
           <el-button text type="danger" :icon="IconLogout" :loading="loggingOut" @click="logout">退出连接</el-button>
@@ -21,18 +21,18 @@
           <el-alert v-if="overviewError" :title="overviewError" type="error" :closable="false" showIcon />
 
           <div class="summaryGrid">
-            <section class="summaryCard" aria-label="可用充值积分">
-              <div class="summaryLabel"><span>可用充值积分（1积分=¥0.1）</span><icon-wallet :size="20" aria-hidden="true" /></div>
+            <section class="summaryCard" aria-label="可用余额">
+              <div class="summaryLabel"><span>可用余额（人民币）</span><icon-wallet :size="20" aria-hidden="true" /></div>
               <strong>{{ formatMoney(previewData?.totalPoints) }}</strong>
-              <el-button class="rechargeButton" type="primary" round :icon="IconCreditCard" @click="accountTab = 'wallet'">购卡 / 兑换积分</el-button>
+              <el-button class="rechargeButton" type="primary" round :icon="IconCreditCard" @click="accountTab = 'wallet'">购卡 / 兑换充值</el-button>
             </section>
             <section class="summaryCard" aria-label="已激活模型">
               <div class="summaryLabel"><span>已同步全明星模型</span><icon-sparkles :size="20" aria-hidden="true" /></div>
-              <strong>49 款</strong>
-              <el-button class="rechargeButton" plain round @click="accountTab = 'models'">18视频 · 8生图 · 4音频 · 19推理</el-button>
+              <strong>52 款</strong>
+              <el-button class="rechargeButton" plain round @click="accountTab = 'models'">21视频 · 8生图 · 4音频 · 19推理</el-button>
             </section>
-            <section class="summaryCard" aria-label="累计消耗积分">
-              <div class="summaryLabel"><span>累计消耗积分</span><icon-chart-bar :size="20" aria-hidden="true" /></div>
+            <section class="summaryCard" aria-label="累计消费金额">
+              <div class="summaryLabel"><span>累计消费金额</span><icon-chart-bar :size="20" aria-hidden="true" /></div>
               <strong>{{ formatMoney(previewData?.totalConsumption) }}</strong>
             </section>
           </div>
@@ -45,12 +45,12 @@
                 <dd>{{ usageStatistics?.summary.totalRequests ?? 0 }}</dd>
               </div>
               <div>
-                <dt>今日消耗积分</dt>
+                <dt>今日消费金额</dt>
                 <dd>{{ formatMoney(usageStatistics?.summary.totalAmount ?? 0) }}</dd>
               </div>
             </dl>
             <div class="chartHeader">
-              <span>按模型统计消耗积分（1 积分 = ¥0.10）</span>
+              <span>按模型统计消费金额（人民币 ¥）</span>
             </div>
             <accountChart
               kind="bar"
@@ -100,7 +100,7 @@
           <div class="authLogo"><img :src="logoUrl" alt="Kabuda AI" /></div>
           <div class="authInfo">
             <h3>连接 Kabuda AI 算力枢纽</h3>
-            <p>同步 18 款全明星视频、8 款旗舰生图、4 款音频音乐与 19 款多模态推理模型（DeepSeek V4 全系官方 5 折 · 1 积分 = 1 毛钱）</p>
+            <p>同步 21 款全明星视频（含即梦 2.6 / 2.6 Flash）、8 款旗舰生图、4 款音频音乐与 19 款多模态推理模型（共 52 款 · 人民币明码实结 · DeepSeek V4 官方 5 折）</p>
           </div>
           <el-segmented v-model="authTab" class="authTabs" :options="authOptions" :disabled="submitting" block aria-label="连接方式" />
         </header>
@@ -238,7 +238,7 @@ const registerReady = computed(() => !!registerForm.userName.trim() && registerF
 const pointsFormat = new Intl.NumberFormat("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function formatMoney(value?: number) {
-  return typeof value === "number" && Number.isFinite(value) ? `${pointsFormat.format(value)} 积分` : "0.00 积分";
+  return typeof value === "number" && Number.isFinite(value) ? `¥${pointsFormat.format(value)}` : "¥0.00";
 }
 
 function loadError(error: unknown, fallback: string) {
@@ -325,7 +325,7 @@ async function performLogin(userName: string, password: string) {
     const saved = await saveSettings(() => request.signal.aborted ? undefined : { toonflowAccount: result });
     if (saved && !request.signal.aborted) {
       await refreshToonflowProvider();
-      ElMessage.success("已连接 Kabuda AI 并同步全部 49 款模型");
+      ElMessage.success("已连接 Kabuda AI 并同步全部 52 款模型");
       emit("loggedIn");
     }
   } catch (error) {

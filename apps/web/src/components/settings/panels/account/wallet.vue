@@ -1,14 +1,14 @@
 <template>
-  <section class="walletPanel" aria-label="积分购买与充值" :aria-busy="loading">
-    <section class="balanceCard" aria-label="可用充值积分">
+  <section class="walletPanel" aria-label="余额充值与卡密兑换" :aria-busy="loading">
+    <section class="balanceCard" aria-label="可用余额">
       <div class="balanceInfo">
-        <span class="balanceLabel">当前可用积分（1 积分 = 1 毛钱 ¥0.10）</span>
+        <span class="balanceLabel">当前可用余额（人民币实结 · 卡密自动折算）</span>
         <strong class="balanceAmount">{{ formatPoints(balance) }}</strong>
       </div>
       <div class="balanceActions">
         <el-button size="small" round :icon="IconReceipt" @click="refresh">刷新流水</el-button>
         <el-button tag="a" size="small" round type="primary" :icon="IconShoppingBag" href="https://wzyp.cn/shop/VU18KPD5" target="_blank" rel="noopener noreferrer">
-          购买积分充值卡
+          购买充值卡
         </el-button>
         <el-button tag="a" size="small" round plain :icon="IconExternalLink" href="https://39.96.211.22/" target="_blank" rel="noopener noreferrer">
           网页控制台
@@ -18,30 +18,30 @@
 
     <a class="shopBanner" href="https://wzyp.cn/shop/VU18KPD5" target="_blank" rel="noopener noreferrer">
       <div class="shopHeader">
-        <strong>前往官方充值站自动购卡（支付即发卡密）</strong>
+        <strong>前往官方充值站自动购卡（支付即发卡密 · 自动按人民币入账）</strong>
         <span class="shopAction">立即购卡 ↗</span>
       </div>
       <div class="tierGrid">
-        <div class="tierItem"><strong>100 积分</strong><span>¥10 充值卡</span></div>
-        <div class="tierItem"><strong>500 积分</strong><span>¥50 充值卡</span></div>
-        <div class="tierItem"><strong>1000 积分</strong><span>¥100 充值卡</span></div>
-        <div class="tierItem"><strong>5000 积分</strong><span>¥500 充值卡</span></div>
+        <div class="tierItem"><strong>¥10</strong><span>对应 100 积分卡</span></div>
+        <div class="tierItem"><strong>¥50</strong><span>对应 500 积分卡</span></div>
+        <div class="tierItem"><strong>¥100</strong><span>对应 1000 积分卡</span></div>
+        <div class="tierItem"><strong>¥500</strong><span>对应 5000 积分卡</span></div>
       </div>
     </a>
 
     <section class="redeemCard" aria-labelledby="redeemTitle">
       <h3 id="redeemTitle">卡密秒充入账</h3>
-      <p class="redeemDesc">粘贴在官方充值站获取的 32 位兑换码，核销后实时计入账户积分并同步至画布（视频/生图/推理通用，失败任务自动全额退还积分）。</p>
+      <p class="redeemDesc">粘贴在官方充值站获取的 32 位兑换码，核销后实时折算为人民币余额并同步至画布（视频/生图/推理通用，失败任务 100% 自动全额退费）。</p>
       <el-form class="exchangeForm" :disabled="exchanging" @submit.prevent="exchangeCode">
-        <el-input v-model="code" autocomplete="off" clearable placeholder="在此粘贴 32 位积分兑换卡密…" aria-label="兑换码" />
-        <el-button nativeType="submit" type="primary" round :loading="exchanging" :disabled="!code.trim() || exchanging">立即兑换积分</el-button>
+        <el-input v-model="code" autocomplete="off" clearable placeholder="在此粘贴 32 位充值兑换卡密…" aria-label="兑换码" />
+        <el-button nativeType="submit" type="primary" round :loading="exchanging" :disabled="!code.trim() || exchanging">立即兑换入账</el-button>
       </el-form>
       <el-alert v-if="exchangeError" class="exchangeError" :title="exchangeError" type="error" :closable="false" showIcon />
     </section>
 
     <section class="ordersCard" aria-labelledby="ordersTitle">
       <div class="ordersHeader">
-        <h3 id="ordersTitle">近期积分兑换记录</h3>
+        <h3 id="ordersTitle">近期充值兑换记录</h3>
       </div>
       <el-alert v-if="ordersError" :title="ordersError" type="error" :closable="false" showIcon />
       <el-table v-loading="ordersLoading" :data="orders" rowKey="id" emptyText="暂无充值记录" size="small">
@@ -50,7 +50,7 @@
             <strong>{{ row.name }}</strong>
           </template>
         </el-table-column>
-        <el-table-column label="到账积分" width="140">
+        <el-table-column label="到账金额" width="140">
           <template #default="{ row }">
             <span class="orderAmount">+{{ formatPoints(row.amount) }}</span>
           </template>
@@ -87,7 +87,7 @@ const timeFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "short", timeSt
 let activeController: AbortController | undefined;
 
 function formatPoints(value?: number) {
-  return typeof value === "number" && Number.isFinite(value) ? `${pointsFormat.format(value)} 积分` : "0.00 积分";
+  return typeof value === "number" && Number.isFinite(value) ? `¥${pointsFormat.format(value)}` : "¥0.00";
 }
 
 function formatTime(timestamp: number) {
@@ -141,7 +141,7 @@ async function exchangeCode() {
       data: { code: clean },
     });
     code.value = "";
-    ElMessage.success("充值卡兑换成功，积分已实时同步至画布");
+    ElMessage.success("充值卡兑换成功，余额已实时同步至画布");
     emit("balanceChanged");
     await refresh();
   } catch (error) {
