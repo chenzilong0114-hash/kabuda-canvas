@@ -20,6 +20,7 @@ import { isLocalHostRequest, isLocalWorkspaceRequest } from "@/utils/workspace";
 import { isWithin, lockWorkspaceFiles, protectWorkspaceRoot, renameWorkspaceFile, removeWorkspaceFile, resolveWorkspacePath, writeWorkspaceFile } from "@/utils/workspace/files";
 import { getRuntimePlatform } from "@/lib/platform";
 import { thinkingLevels } from "@/lib/modelReasoning";
+import { checkForUpdates, getCurrentAppVersionSync, getMcpUpdateSummary } from "@/utils/update/probe";
 
 const targetInputSchema = z.strictObject({
   connectionId: z.union([z.uuid(), z.null()]).optional(),
@@ -208,12 +209,33 @@ export async function getMcpTools(): Promise<McpTool[]> {
   const tools: McpTool[] = [
     {
       name: "getAppState",
-      description: t`列出连接的卡布达画布页面及其 connectionId、工作目录、当前画布、已加载画布 canvasIds、项目列表和节点能力。控制多个页面时用 target.connectionId 明确操作对象；画布工具通过 canvasId 指定目标，可并行操作不同画布且不切换界面。若页面位于首页（directory 为 null），请先调用 openProject 或显式传入 target.directory。`,
+      description: t`列出连接的卡布达画布页面及其 connectionId、工作目录、当前画布、已加载画布 canvasIds、项目列表、节点能力以及当前版本与缓存更新摘要。控制多个页面时用 target.connectionId 明确操作对象；画布工具通过 canvasId 指定目标，可并行操作不同画布且不切换界面。若页面位于首页（directory 为 null），请先调用 openProject 或显式传入 target.directory。`,
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       async execute() {
         const workspaceRoot = resolve(dirname(conf.path), "workspaces");
         await mkdir(workspaceRoot, { recursive: true });
-        return { connections: listConnections(), workspaceRoot, ...(pluginError ? { pluginError } : {}) };
+        return {
+          appVersion: getCurrentAppVersionSync(),
+          update: getMcpUpdateSummary(),
+          connections: listConnections(),
+          workspaceRoot,
+          ...(pluginError ? { pluginError } : {}),
+        };
+      },
+    },
+    {
+      name: "checkForUpdates",
+      description: "探测 Kabuda Canvas 应用新版本与云端新增模型（国内官方直连优先，自动兜底 GitHub），返回更新亮点、下载地址、云端新模型列表与 AI 自动升级口令。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          force: { type: "boolean", description: "是否强制跳过 30 分钟内存缓存重新发起网络探测（默认 false）。" },
+        },
+        additionalProperties: false,
+      },
+      async execute(rawArgs) {
+        const parsed = z.strictObject({ force: z.boolean().optional() }).parse(rawArgs ?? {});
+        return await checkForUpdates({ force: Boolean(parsed.force) });
       },
     },
     {

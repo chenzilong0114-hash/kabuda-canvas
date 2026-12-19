@@ -16,7 +16,7 @@
           <el-dropdown-item v-if="!publicWeb" class="accountMenuItem" :class="{ connected: deviceHubEnabled || mobileConnection.online === true }" command="deviceLink" :icon="deviceHubEnabled || mobileConnection.mode === 'remote' ? IconDeviceDesktop : IconQrcode">
             <span>{{ mobileConnectionLabel }}</span>
           </el-dropdown-item>
-          <el-dropdown-item class="accountMenuItem" :icon="IconCreditCard" command="shop">购买积分卡</el-dropdown-item>
+          <el-dropdown-item class="accountMenuItem" :icon="IconCreditCard" command="shop">购买充值卡</el-dropdown-item>
           <el-dropdown-item class="accountMenuItem" :icon="IconExternalLink" command="studio">Kabuda 控制台</el-dropdown-item>
           <el-dropdown-item v-if="loggedIn" class="accountMenuItem" :icon="IconLogout" command="logout" :disabled="loggingOut">退出登录</el-dropdown-item>
           <el-dropdown-item v-else class="accountMenuItem" :icon="IconLogin" command="account">登录</el-dropdown-item>
@@ -27,7 +27,7 @@
       <el-button v-if="updateDownloading" class="updateButton" type="primary" plain size="small" loading title="正在下载" aria-label="正在下载" @click="emit('openUpdate')">
         <span class="updateLabel">{{ updatePercentage === undefined ? "正在下载" : `${updatePercentage}%` }}</span>
       </el-button>
-      <el-button v-else class="updateButton" type="primary" plain size="small" :icon="IconDownload" title="发现新版本" aria-label="发现新版本" @click="emit('openUpdate')"><span class="updateLabel">新版</span></el-button>
+      <el-button v-else class="updateButton" type="primary" plain size="small" :icon="IconDownload" :title="hasAppUpdate ? '发现新版本' : '发现云端新模型'" :aria-label="hasAppUpdate ? '发现新版本' : '发现云端新模型'" @click="emit('openUpdate')"><span class="updateLabel">{{ hasAppUpdate ? "新版" : "新模型" }}</span></el-button>
     </el-badge>
   </div>
 </template>
@@ -41,7 +41,7 @@ import type { Login, PreviewData } from "@toonflow/server/channel";
 import http from "@/lib/http";
 import { multiTenantEnabled, saveSettings, settings, toonflowAccountToken } from "@/stores/settings";
 import { currentUser, publicWeb } from "@/stores/multiTenant";
-import { desktopUpdateAction, desktopUpdateSnapshot, hasDesktopUpdate } from "@/stores/desktopUpdate";
+import { desktopUpdateAction, desktopUpdateSnapshot, hasAppUpdate, hasDesktopUpdate } from "@/stores/desktopUpdate";
 import { deviceHubEnabled, mobileConnection, mobileConnectionLabel } from "@/lib/mobile";
 
 defineProps<{ collapsed: boolean }>();
@@ -74,7 +74,7 @@ async function refreshBalance() {
     } else {
       const token = toonflowAccountToken.value;
       const result = await http<PreviewData>({ method: "GET", url: "/api/channel/account/getPreviewData", signal: request.signal, headers: { Authorization: `Bearer ${token}` } });
-      if (!request.signal.aborted && toonflowAccountToken.value === token) balanceText.value = `${pointsFormat.value.format(result.totalPoints)} 积分`;
+      if (!request.signal.aborted && toonflowAccountToken.value === token) balanceText.value = `¥${pointsFormat.value.format(result.totalPoints)}`;
     }
   } catch (error) {
     if (!request.signal.aborted) balanceError.value = error instanceof Error ? error.message : translate("加载余额失败，请刷新重试");

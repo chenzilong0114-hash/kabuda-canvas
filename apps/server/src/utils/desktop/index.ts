@@ -159,7 +159,7 @@ export async function getDesktopUpdate(req: Request): Promise<updateSnapshot> {
     updateAvailable: !installFailure && validUpdate && (update?.updateAvailable ?? false),
     updateReady: !installFailure && validUpdate && (update?.updateReady ?? false),
     updating: state.downloadingUpdate || state.applyingUpdate,
-    canUpdate: typeof updater.downloadUpdate === "function" && typeof updater.applyUpdate === "function",
+    canUpdate: typeof updater.downloadUpdate === "function" && typeof updater.applyUpdate === "function" && update?.canUpdate !== false,
     usesSystemInstaller: updater.usesSystemInstaller,
     updateProgress: state.downloadingUpdate && validUpdate ? update?.updateProgress ?? state.updateProgress : undefined,
   };

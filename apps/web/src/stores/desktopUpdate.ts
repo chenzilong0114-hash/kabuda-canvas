@@ -1,33 +1,136 @@
 import axios from "axios";
 import { computed, ref, shallowRef, watch } from "vue";
 import type { updateSnapshot } from "@toonflow/server/desktop";
-import { settings } from "@/stores/settings";
+import type { SystemUpdateSnapshot } from "@toonflow/server/update";
+import { saveSettings, settings } from "@/stores/settings";
 import { actualPlatform } from "@/lib/platform";
 
-export const desktopAutoUpdate = computed(() => settings.value.desktopAutoUpdate === true && Boolean(desktopUpdateCustomUrl.value));
+export const autoCheckUpdate = computed(() => settings.value.autoCheckUpdate !== false);
+export const ignoredUpdateVersion = computed(() => typeof settings.value.ignoredUpdateVersion === "string" ? settings.value.ignoredUpdateVersion.trim() : "");
 export const desktopUpdateCustomUrl = computed(() => typeof settings.value.desktopUpdateCustomUrl === "string" ? settings.value.desktopUpdateCustomUrl : "");
 export const desktopUpdateSource = computed(() => settings.value.desktopUpdateSource === "custom" && desktopUpdateCustomUrl.value ? "custom"
   : settings.value.desktopUpdateSource === "github" ? "github" : "official");
 export const desktopUpdateKey = computed(() => desktopUpdateSource.value === "custom" ? `custom:${desktopUpdateCustomUrl.value}` : desktopUpdateSource.value);
+export const desktopAutoUpdate = computed(() => autoCheckUpdate.value);
+
 export const desktopUpdateSnapshot = shallowRef<updateSnapshot | null>(null);
 export const desktopUpdateAction = ref<"read" | "check" | "download" | "apply" | null>(null);
 export const desktopUpdateChecking = computed(() => desktopUpdateAction.value === "check");
 export const desktopUpdateError = ref("");
-export const hasDesktopUpdate = computed(() => desktopUpdateSnapshot.value?.channel !== "dev"
-  && !!(desktopUpdateSnapshot.value?.updateAvailable || desktopUpdateSnapshot.value?.updateReady));
+
+export const systemUpdateSnapshot = shallowRef<SystemUpdateSnapshot | null>(null);
+export const systemUpdateChecking = ref(false);
+export const systemUpdateIgnoring = ref(false);
+export const systemUpdateError = ref("");
+
+export const hasAppUpdate = computed(() => {
+  const sys = systemUpdateSnapshot.value;
+  if (sys?.updateAvailable) return !sys.ignored;
+  const desktop = desktopUpdateSnapshot.value;
+  if (desktop && desktop.channel !== "dev" && (desktop.updateAvailable || desktop.updateReady)) {
+    if (desktop.latestVersion && ignoredUpdateVersion.value && desktop.latestVersion === ignoredUpdateVersion.value) return false;
+    return true;
+  }
+  return false;
+});
+
+export const hasCatalogUpdate = computed(() => {
+  const sys = systemUpdateSnapshot.value;
+  if (!sys?.catalogUpdateAvailable) return false;
+  if (sys.updateAvailable && sys.ignored) return false;
+  return true;
+});
+
+export const hasDesktopUpdate = computed(() => hasAppUpdate.value || hasCatalogUpdate.value);
 
 watch(desktopUpdateKey, () => {
   if (desktopUpdateSnapshot.value) desktopUpdateSnapshot.value = {
     ...desktopUpdateSnapshot.value, latestVersion: "", latestHash: "", error: "", updateAvailable: false, updateReady: false, updateProgress: undefined,
   };
   desktopUpdateError.value = "";
+  systemUpdateError.value = "";
 }, { flush: "sync" });
 
 let pendingUpdate: Promise<updateSnapshot> | undefined;
 let updateController: AbortController | undefined;
+let pendingSystemFetch: Promise<SystemUpdateSnapshot> | undefined;
+let pendingSystemCheck: Promise<SystemUpdateSnapshot> | undefined;
 
 function getUpdateError(error: unknown) {
   return axios.isAxiosError<{ message?: string }>(error) ? error.response?.data?.message || error.message : String(error);
+}
+
+function publishSystemUpdate(snapshot: SystemUpdateSnapshot) {
+  systemUpdateSnapshot.value = snapshot;
+  systemUpdateError.value = snapshot.error || "";
+  return snapshot;
+}
+
+export async function fetchSystemUpdate(): Promise<SystemUpdateSnapshot> {
+  if (pendingSystemFetch) return pendingSystemFetch;
+  const task = (async () => {
+    const { data } = await axios.get<{ data: SystemUpdateSnapshot }>("/api/system/update", { timeout: 10000 });
+    return publishSystemUpdate(data.data);
+  })();
+  pendingSystemFetch = task;
+  try {
+    return await task;
+  } finally {
+    if (pendingSystemFetch === task) pendingSystemFetch = undefined;
+  }
+}
+
+export async function checkSystemUpdate(): Promise<SystemUpdateSnapshot> {
+  if (pendingSystemCheck) return pendingSystemCheck;
+  systemUpdateChecking.value = true;
+  systemUpdateError.value = "";
+  const task = (async () => {
+    try {
+      const { data } = await axios.post<{ data: SystemUpdateSnapshot }>("/api/system/update/check", null, { timeout: 30000 });
+      const snapshot = publishSystemUpdate(data.data);
+      if (actualPlatform.isLocalDesktop && !pendingUpdate) {
+        void runDesktopUpdate("read").catch(() => {});
+      }
+      return snapshot;
+    } catch (error) {
+      systemUpdateError.value = getUpdateError(error);
+      throw error;
+    } finally {
+      systemUpdateChecking.value = false;
+    }
+  })();
+  pendingSystemCheck = task;
+  try {
+    return await task;
+  } finally {
+    if (pendingSystemCheck === task) pendingSystemCheck = undefined;
+  }
+}
+
+export async function ignoreSystemUpdate(version: string): Promise<SystemUpdateSnapshot> {
+  if (systemUpdateIgnoring.value) {
+    if (systemUpdateSnapshot.value) return systemUpdateSnapshot.value;
+    return fetchSystemUpdate();
+  }
+  systemUpdateIgnoring.value = true;
+  try {
+    const { data } = await axios.post<{ data: SystemUpdateSnapshot }>("/api/system/update/ignore", { version }, { timeout: 10000 });
+    settings.value = { ...settings.value, ignoredUpdateVersion: data.data.ignoredUpdateVersion };
+    return publishSystemUpdate(data.data);
+  } finally {
+    systemUpdateIgnoring.value = false;
+  }
+}
+
+export async function setAutoCheckUpdate(enabled: boolean): Promise<boolean> {
+  const saved = await saveSettings(() => ({ autoCheckUpdate: enabled }));
+  if (saved && systemUpdateSnapshot.value) {
+    systemUpdateSnapshot.value = { ...systemUpdateSnapshot.value, autoCheckUpdate: enabled };
+  }
+  if (saved && enabled && (!systemUpdateSnapshot.value || systemUpdateSnapshot.value.status === "idle")) {
+    void checkSystemUpdate().catch(() => {});
+  }
+  return saved;
 }
 
 function publishUpdate(snapshot: updateSnapshot, source: string) {
@@ -89,23 +192,40 @@ export function stopDesktopUpdateObservation() {
 }
 
 export function registerDesktopAutoUpdate() {
-  if (!desktopAutoUpdate.value) return () => {};
-  const intervalMs = 15 * 60 * 1000;
+  const intervalMs = 30 * 60 * 1000;
   const activityEvents = ["pointerdown", "keydown", "wheel"];
-  let lastActivityAt = -Infinity;
+  let lastActivityAt = Date.now();
   function markActivity(event: Event) {
     if (event.isTrusted && !document.hidden) lastActivityAt = Date.now();
   }
   for (const event of activityEvents) window.addEventListener(event, markActivity, { passive: true, capture: true });
-  void startDesktopUpdate().catch(() => {});
+
+  // Always hydrate desktop local snapshot when in packaged .app so updateBox / installFailure still work.
+  if (actualPlatform.isLocalDesktop) {
+    void runDesktopUpdate("read").catch(() => {});
+  }
+
+  // Non-blocking startup probe (works in packaged .app, dev, and standalone web).
+  const startupTimer = window.setTimeout(() => {
+    void fetchSystemUpdate()
+      .then(snapshot => {
+        if (autoCheckUpdate.value && snapshot.status === "idle") {
+          return checkSystemUpdate().catch(() => snapshot);
+        }
+        return snapshot;
+      })
+      .catch(() => {});
+  }, 2500);
+
   const interval = window.setInterval(() => {
-    const snapshot = desktopUpdateSnapshot.value;
-    // ACT: 只在最近十五分钟有真实操作时检查；空闲不取消已经开始的下载。
-    if (!desktopAutoUpdate.value || document.hidden || Date.now() - lastActivityAt >= intervalMs || pendingUpdate
-      || snapshot?.channel === "dev" || snapshot?.updating || snapshot?.updateReady || snapshot?.installFailure) return;
-    void startDesktopUpdate().catch(() => {});
+    const desktopSnap = desktopUpdateSnapshot.value;
+    if (!autoCheckUpdate.value || document.hidden || Date.now() - lastActivityAt >= intervalMs
+      || desktopSnap?.updating || desktopSnap?.installFailure) return;
+    void checkSystemUpdate().catch(() => {});
   }, intervalMs);
+
   return () => {
+    window.clearTimeout(startupTimer);
     window.clearInterval(interval);
     for (const event of activityEvents) window.removeEventListener(event, markActivity, true);
   };
@@ -119,7 +239,7 @@ export async function startDesktopUpdate() {
   snapshot = await runDesktopUpdate("check");
   if (!desktopAutoUpdate.value || desktopUpdateKey.value !== source || snapshot.channel === "dev" || snapshot.error
     || snapshot.updating || snapshot.installFailure || !snapshot.canUpdate || !snapshot.updateAvailable || snapshot.updateReady) return snapshot;
-  // ACT: 关闭开关仅阻止尚未开始的自动步骤，已开始的下载继续完成；安装仍由用户确认。
+  if (settings.value.desktopAutoUpdate !== true) return snapshot;
   return runDesktopUpdate("download");
 }
 

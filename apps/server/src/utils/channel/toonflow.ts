@@ -1,4 +1,5 @@
 import {
+  KABUDA_CATALOG_VERSION,
   buildKabudaLanguageProviderSource,
   buildKabudaMediaProviderSource,
   buildKabudaModelCatalogList,
@@ -382,7 +383,7 @@ export class Toonflow implements Channel {
         name: "Kabuda AI 官方算力枢纽",
         description: `一站驱动 21 款全明星视频（含即梦 Seedance 2.6 / 2.6 Flash）、8 款旗舰生图、4 款音频音乐与 19 款多模态推理模型（共 52 款 · 人民币明码实结 · DeepSeek V4 全系官方 5 折，${this.baseUrl}）`,
         updateTime: Date.now(),
-        version: "2.10.0",
+        version: KABUDA_CATALOG_VERSION,
       },
     ];
   }
@@ -397,7 +398,7 @@ export class Toonflow implements Channel {
       name: "Kabuda AI 官方算力枢纽",
       description: `Kabuda AI 统一多模态算力网关 (${this.baseUrl})`,
       updateTime: Date.now(),
-      version: "2.10.0",
+      version: KABUDA_CATALOG_VERSION,
       source,
     };
   }

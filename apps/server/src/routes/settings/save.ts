@@ -19,6 +19,8 @@ export default router.put("/", validateFields({ expectedRevision: z.number().int
   })).optional(),
   toonflowProvider: accountProviderSchema.nullable().optional(),
   multiTenantEnabled: z.boolean().optional(),
+  autoCheckUpdate: z.boolean().optional(),
+  ignoredUpdateVersion: z.string().max(64).optional(),
   desktopAutoUpdate: z.boolean().optional(),
   desktopUpdateSource: z.enum(["official", "github", "custom"]).optional(),
   desktopUpdateCustomUrl: z.string().max(2048).refine(value => !value || u.desktop.isValidUpdateUrl(value),

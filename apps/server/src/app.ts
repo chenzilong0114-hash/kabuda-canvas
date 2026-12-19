@@ -134,6 +134,8 @@ export async function createApp({
 
   const { initializeMobileLinkRuntime } = await import("@/utils/mobileLink");
   initializeMobileLinkRuntime(app);
+  const { startBackgroundUpdateProbe } = await import("@/utils/update/probe");
+  startBackgroundUpdateProbe(app);
   configureModelRunners(resolveModelRunner);
   return app;
 }

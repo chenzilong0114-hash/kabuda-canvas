@@ -13,7 +13,7 @@ export default function createMacPkgUpdater(resourcesDirectory: string) {
   let local: versionInfo;
   let target: pkgTarget | undefined;
   let busy = false;
-  let state = { version: "", hash: "", updateAvailable: false, updateReady: false, error: "" };
+  let state = { version: "", hash: "", updateAvailable: false, updateReady: false, canUpdate: false, error: "" };
   let updateProgress: updateSnapshot["updateProgress"];
 
   async function getLocalInfo() {
@@ -48,7 +48,7 @@ export default function createMacPkgUpdater(resourcesDirectory: string) {
     if (busy) throw new Error(t`已有更新任务正在执行`);
     busy = true;
     target = undefined;
-    state = { version: "", hash: "", updateAvailable: false, updateReady: false, error: "" };
+    state = { version: "", hash: "", updateAvailable: false, updateReady: false, canUpdate: false, error: "" };
     try {
       const info = await getLocalInfo();
       if (info.channel !== "stable") return state;
@@ -57,9 +57,14 @@ export default function createMacPkgUpdater(resourcesDirectory: string) {
       const next = await readPackageManifest(info, "macos");
       state.version = next.version;
       state.hash = next.hash;
+      const newerVersion = Bun.semver.order(next.version, info.version) > 0;
       // 同版本也可能发布新构建；只有已安装相同构建才可忽略旧清单缺少 PKG 摘要。
-      if (next.hash === info.hash) return state;
-      if (next.pkg === undefined) throw new Error(t`请前往 Kabuda AI 控制台 (https://39.96.211.22/)，获取完整安装包，关闭客户端后重新安装。`);
+      if (!newerVersion && (!next.hash || next.hash === info.hash)) return state;
+      if (next.pkg === undefined) {
+        state.updateAvailable = newerVersion;
+        state.canUpdate = false;
+        return state;
+      }
       if (!validAsset(next.pkg, `kabuda-canvas-${next.version}-macos-${process.arch}.pkg`)) throw new Error(t`更新清单不匹配当前应用`);
       const release = { version: next.version, hash: next.hash, pkg: next.pkg, path: join(cache, `${next.pkg.sha256}.pkg`), baseUrl };
       if (await matchesCache(release)) {
@@ -68,6 +73,7 @@ export default function createMacPkgUpdater(resourcesDirectory: string) {
       }
       target = release;
       state.updateAvailable = true;
+      state.canUpdate = true;
     } catch (error) {
       state.error = error instanceof Error ? error.message : String(error);
     } finally { busy = false; }

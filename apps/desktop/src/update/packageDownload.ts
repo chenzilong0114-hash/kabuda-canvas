@@ -67,12 +67,29 @@ export async function readPackageManifest(info: versionInfo, platform: "linux" |
     if (length > 65536) throw new Error(t`更新清单过大`);
     chunks.push(chunk);
   }
-  const next = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  if (next?.schemaVersion !== 1 || next.identifier !== info.identifier || next.channel !== info.channel
-    || next.platform !== platform || next.arch !== process.arch || typeof next.version !== "string" || !versionPattern.test(next.version)
+  const rawText = Buffer.concat(chunks).toString("utf8").trim();
+  if (!rawText || rawText.startsWith("<")) throw new Error(t`更新源返回了无效的清单格式`);
+  let next: Record<string, unknown>;
+  try {
+    next = JSON.parse(rawText) as Record<string, unknown>;
+  } catch {
+    throw new Error(t`更新清单 JSON 解析失败`);
+  }
+  if (typeof next?.version !== "string" || !versionPattern.test(next.version)) throw new Error(t`更新清单不匹配当前应用`);
+  if (next.schemaVersion === undefined && next.pkg === undefined && next.deb === undefined) {
+    if (Bun.semver.order(next.version, info.version) < 0) throw new Error(t`更新源版本 ${next.version} 早于当前版本 ${info.version}，已阻止降级`);
+    return {
+      version: next.version,
+      hash: typeof next.hash === "string" && buildPattern.test(next.hash) ? next.hash : "",
+      pkg: undefined,
+      deb: undefined,
+    } as any;
+  }
+  if (next.schemaVersion !== 1 || next.identifier !== info.identifier || next.channel !== info.channel
+    || next.platform !== platform || next.arch !== process.arch
     || typeof next.hash !== "string" || !buildPattern.test(next.hash)) throw new Error(t`更新清单不匹配当前应用`);
   if (Bun.semver.order(next.version, info.version) < 0) throw new Error(t`更新源版本 ${next.version} 早于当前版本 ${info.version}，已阻止降级`);
-  return next;
+  return next as any;
 }
 
 export function packageAssetName(baseUrl: string, alias: string, file: string) {

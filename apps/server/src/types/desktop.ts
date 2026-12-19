@@ -51,7 +51,7 @@ export interface DesktopRuntime {
   updater: {
     usesSystemInstaller?: boolean;
     getLocalInfo(): Promise<{ version: string; channel: string; hash: string; baseUrl: string }>;
-    updateInfo(): { version?: string; hash?: string; error?: string; installError?: string; updateAvailable?: boolean; updateReady?: boolean; updateProgress?: updateSnapshot["updateProgress"] } | undefined;
+    updateInfo(): { version?: string; hash?: string; error?: string; installError?: string; updateAvailable?: boolean; updateReady?: boolean; canUpdate?: boolean; updateProgress?: updateSnapshot["updateProgress"] } | undefined;
     checkForUpdate(): Promise<{ error?: string }>;
     onStatusChange?(callback: ((entry: { status: string; details?: { bytesDownloaded?: number; totalBytes?: number } }) => void) | null): void;
     downloadUpdate?(): Promise<void>;

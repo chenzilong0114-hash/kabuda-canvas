@@ -27,8 +27,8 @@ export async function createCreationApp(session: UserSession): Promise<App<Eleme
   if (session.user?.role !== "user") app.onUnmount(registerAnonymousData());
   app.onUnmount(registerDownloads());
   if (!session.publicWeb) app.onUnmount(watch(multiTenantEnabled, enabled => { if (enabled) window.location.reload(); }));
-  if (actualPlatform.isLocalDesktop && !session.publicWeb) {
-    app.onUnmount(registerDesktopProtocol());
+  if (!session.publicWeb) {
+    if (actualPlatform.isLocalDesktop) app.onUnmount(registerDesktopProtocol());
     app.onUnmount(registerDesktopAutoUpdate());
   }
   return app;

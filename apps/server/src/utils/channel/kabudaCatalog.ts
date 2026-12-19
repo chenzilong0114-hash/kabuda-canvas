@@ -1,6 +1,7 @@
 import { getKabudaGatewayOrigin } from "./kabudaBootstrap";
 import type { ModelData } from "./types";
 
+export const KABUDA_CATALOG_VERSION = "2.11.0";
 export const kabudaGatewayOrigin = getKabudaGatewayOrigin();
 export const kabudaStudioUrl = `${kabudaGatewayOrigin}/`;
 export const kabudaRechargeShopUrl = "https://wzyp.cn/shop/VU18KPD5";
@@ -767,6 +768,15 @@ export const kabudaChatModels = [
   { id: "qwen4-max", label: "阿里千问 Qwen 4 Max（最新满血中文多模态旗舰 · ¥28.18/M）", inputRmb: 28.1838, outputRmb: 84.2357, contextWindow: 400000, maxOutputTokens: 32768, tier: "旗舰主力", vision: true, tags: ["千问4最新满血", "中文视觉", "商业策划"], summary: "阿里云最新一代千问 4 Max 满血多模态旗舰，中文海报文字审校与本土商业策划顶尖。" },
 ];
 
+export function getKabudaLocalModelIds(): string[] {
+  return [...new Set([
+    ...kabudaImageModels.map(m => m.id),
+    ...kabudaVideoModels.map(m => m.id),
+    ...kabudaAudioModels.map(m => m.id),
+    ...kabudaChatModels.map(m => m.id),
+  ])];
+}
+
 export function buildKabudaModelCatalogList(): ModelData[] {
   const list: ModelData[] = [];
   let idx = 1;
@@ -875,7 +885,7 @@ export function buildKabudaLanguageProviderSource(options: {
 export default {
   id: ${JSON.stringify(options.id)},
   label: "Kabuda AI",
-  version: "2.10.1",
+  version: ${JSON.stringify(KABUDA_CATALOG_VERSION)},
   readme: "Kabuda AI 多模态算力网关（严选 OpenAI GPT-6.3/6.2、Anthropic Claude 5.5/5、Google Gemini 4/3.8 御三家最新模型与 DeepSeek V4 全系官方 5 折·24h 通价、Coze 2.2 Turbo 全模态、千问 4 Max、GLM-5.4、MiniMax M4 共 19 款主力推理模型，人民币按量透明结算）。",
   apiUrl: ${JSON.stringify(`${cleanOrigin}/v1`)},
   protocol: "openai-completions",${tokenLine}${rulesBlock}
@@ -944,7 +954,7 @@ export function buildKabudaMediaProviderSource(options: {
 export default {
   id: ${JSON.stringify(options.id)},
   label: "Kabuda AI",
-  version: "2.10.1",
+  version: ${JSON.stringify(KABUDA_CATALOG_VERSION)},
   readme: "Kabuda AI 官方媒体算力网关（8 款旗舰生图 + 21 款全明星视频：即梦 Seedance 2.6 / 2.6 Flash / 2.6 Pro、Seedance 2.5 全系、可灵 V4.5 45s、万相 HappyWan 45s & 40s 一口价 ¥5、AI 视频去水印、海螺 H3 ¥0.10/秒 + 4 款音频音乐：Suno V6 / V4.5、MiniMax 海螺音乐 2.5+、MiniMax 海螺语音 2.8 HD，人民币余额实时同步至 ${cleanOrigin}）。",${tokenLine}
   rules: ${rulesLiteral},
   models: ${modelsLiteral},
