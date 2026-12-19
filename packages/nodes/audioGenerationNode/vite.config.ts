@@ -4,5 +4,5 @@ export default createNodeConfig({
   name: "audioGenerationNode",
   displayName: "音频生成",
   author: "Kabuda AI",
-  github: "https://39.96.211.22",
+  github: "https://github.com/chenzilong0114-hash/kabuda-canvas",
 }, import.meta.url);

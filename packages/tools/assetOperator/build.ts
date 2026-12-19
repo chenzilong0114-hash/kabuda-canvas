@@ -8,7 +8,7 @@ await createToolConfig({
 先查询和读取相关素材，再按用户要求维护；沿用当前会话已有授权，只有删除或覆盖不在授权范围内时才询问。
 将工作区生成结果入库时使用 sourcePath；全局素材用于画布或生成参考前先 import 到当前工作区，使用返回的真实路径。`,
   author: "Kabuda AI",
-  github: "https://39.96.211.22",
+  github: "https://github.com/chenzilong0114-hash/kabuda-canvas",
   configRules: [
     { type: "switch", field: "readOnly", title: "只读模式", value: false, info: "开启后禁止修改全局素材库；仍可查询、读取，以及复制素材到当前工作区。" },
   ],

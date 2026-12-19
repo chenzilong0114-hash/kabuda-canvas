@@ -50,7 +50,7 @@ if (signed && !installerIdentity) throw new Error("PKG 签名缺少 ELECTROBUN_I
 const stagingParent = resolve(projectDir, "build/desktop/pkg");
 mkdirSync(stagingParent, { recursive: true });
 const stagingDir = mkdtempSync(join(stagingParent, "payload"));
-const appName = `${desktopConfig.app.name.replace(/ /g, "")}.app`;
+const appName = `${desktopConfig.app.name}.app`;
 const outputName = `kabuda-canvas-${version}-macos-${process.arch}.pkg`;
 try {
   const tarPath = join(stagingDir, "app.tar");

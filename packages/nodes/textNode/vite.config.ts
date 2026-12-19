@@ -4,5 +4,5 @@ export default createNodeConfig({
   name: "textNode",
   displayName: "文本",
   author: "Kabuda AI",
-  github: "https://39.96.211.22",
+  github: "https://github.com/chenzilong0114-hash/kabuda-canvas",
 }, import.meta.url);

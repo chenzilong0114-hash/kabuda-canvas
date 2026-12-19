@@ -6,7 +6,7 @@ const config = createNodeConfig({
   name: "trumanMap",
   displayName: "白模预演TrumanMap",
   author: "Kabuda AI",
-  github: "https://39.96.211.22",
+  github: "https://github.com/chenzilong0114-hash/kabuda-canvas",
 }, import.meta.url);
 
 export default { ...config, plugins: [compactAnimationData(), compressNode(), ...config.plugins ?? []] };

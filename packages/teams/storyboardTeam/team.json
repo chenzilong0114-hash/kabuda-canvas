@@ -4,7 +4,7 @@
   "description": "由导演统筹编写与审阅成员，根据已有故事和约束整理可审阅的文字分镜方案。",
   "version": "2.0.0",
   "author": "Kabuda AI",
-  "github": "https://39.96.211.22",
+  "github": "https://github.com/chenzilong0114-hash/kabuda-canvas",
   "entry": "director",
   "members": {
     "director": {
