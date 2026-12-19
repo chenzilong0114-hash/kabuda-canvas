@@ -4,14 +4,14 @@ import type { Request } from "express";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import { realpath, stat, mkdir, readdir, readFile } from "@toonflow/file";
 import { z } from "zod";
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { CanvasContext } from "@toonflow/tools-scaffold/runtime";
 import { canvasOperations } from "@toonflow/tool-canvas/runtime";
-import type { McpTool } from "@toonflow/mcp";
+import { KABUDA_AGENT_RULES, type McpTool } from "@toonflow/mcp";
 import { createAgentTools } from "@/agent/tools";
 import { run as runAgent } from "@/agent";
 import conf from "@/utils/conf";
-import { callControl, getConnection, listConnections } from "@/utils/mcp/control";
+import { callControl, listConnections, waitForConnection } from "@/utils/mcp/control";
 import { appOperations, runAppOperation, type InstallDetails } from "@/utils/mcp/operations";
 import { listTools } from "@/utils/plugins/tools";
 import { runPluginDevelopment } from "@/utils/plugins/development";
@@ -21,8 +21,21 @@ import { isWithin, lockWorkspaceFiles, protectWorkspaceRoot, renameWorkspaceFile
 import { getRuntimePlatform } from "@/lib/platform";
 import { thinkingLevels } from "@/lib/modelReasoning";
 
-const targetSchema = z.strictObject({ connectionId: z.uuid().optional(), directory: z.string().min(1).max(4096).optional(), canvasId: z.string().min(1).max(256).optional() });
-const requestSchema = z.strictObject({ target: targetSchema.optional(), args: z.record(z.string(), z.unknown()) });
+const targetInputSchema = z.strictObject({
+  connectionId: z.union([z.uuid(), z.null()]).optional(),
+  directory: z.union([z.string().min(1).max(4096), z.null()]).optional(),
+  canvasId: z.union([z.string().min(1).max(256), z.null()]).optional(),
+});
+const targetSchema = targetInputSchema.transform(value => ({
+  connectionId: value.connectionId ?? undefined,
+  directory: value.directory ?? undefined,
+  canvasId: value.canvasId ?? undefined,
+}));
+type NormalizedTarget = { connectionId?: string; directory?: string; canvasId?: string };
+const requestSchema = z.strictObject({
+  target: targetSchema.optional(),
+  args: z.record(z.string(), z.unknown()).default({}),
+});
 const localMcpRequest = new AsyncLocalStorage<boolean>();
 export function runInMcpRequest<T>(request: Request, operation: () => T): T {
   // 逐次判定实际调用来源，不能沿用初始化 MCP 会话时的本机权限。
@@ -37,8 +50,43 @@ for (const key of ["settings.mcp.enabled", "settings.mcp.token"] as const) conf.
   authorizationController = new AbortController();
 });
 
-async function resolveDirectory(directory?: string) {
-  if (!directory || !isAbsolute(directory)) throw new Error("请在 target.directory 指定绝对工作目录，或先打开项目");
+// ACT: 缓存插件工具元数据（15s TTL + 插件/配置变更主动失效），避免每次 tools/list 与 tools/call 重复冷加载全部插件。
+const TOOL_CACHE_TTL_MS = 15_000;
+let cachedToolDefs: { definitions: ToolDefinition[]; pluginError?: string; expiresAt: number } | undefined;
+let loadingToolDefs: Promise<{ definitions: ToolDefinition[]; pluginError?: string }> | undefined;
+
+export function invalidateMcpToolsCache() {
+  cachedToolDefs = undefined;
+}
+
+for (const key of ["toolConfigs", "nodeConfigs", "pluginInstalledAt", "settings"] as const) {
+  conf.onDidChange(key, () => invalidateMcpToolsCache());
+}
+
+async function loadCachedToolDefinitions(): Promise<{ definitions: ToolDefinition[]; pluginError?: string }> {
+  const now = Date.now();
+  if (cachedToolDefs && cachedToolDefs.expiresAt > now) {
+    return { definitions: cachedToolDefs.definitions, pluginError: cachedToolDefs.pluginError };
+  }
+  if (loadingToolDefs) return loadingToolDefs;
+  const canvasStub: CanvasContext = { id: "mcp", tools: [], async call() { throw new Error("尚未绑定画布"); } };
+  loadingToolDefs = createAgentTools(dirname(conf.path), canvasStub, undefined, false)
+    .then(definitions => {
+      cachedToolDefs = { definitions, expiresAt: Date.now() + TOOL_CACHE_TTL_MS };
+      return { definitions };
+    })
+    .catch(error => {
+      const pluginError = error instanceof Error ? error.message : String(error);
+      cachedToolDefs = { definitions: [], pluginError, expiresAt: Date.now() + 3_000 };
+      return { definitions: [], pluginError };
+    })
+    .finally(() => { loadingToolDefs = undefined; });
+  return loadingToolDefs;
+}
+
+async function resolveDirectory(directory?: string | null) {
+  if (!directory) throw new Error("当前页面位于首页（未打开项目），请先调用 openProject 打开项目，或在 target.directory 指定绝对工作目录");
+  if (!isAbsolute(directory)) throw new Error("请在 target.directory 指定绝对工作目录，或先打开项目");
   const path = await realpath(directory);
   if (!(await stat(path)).isDirectory()) throw new Error("工作目录不是文件夹");
   if (!getRuntimePlatform().local) {
@@ -48,17 +96,21 @@ async function resolveDirectory(directory?: string) {
   return path;
 }
 
-async function resolveTarget(target: z.infer<typeof targetSchema> = {}, requireDirectory = true, allowBackgroundCanvas = false) {
+async function resolveTarget(target: NormalizedTarget = {}, requireDirectory = true, allowBackgroundCanvas = false, signal?: AbortSignal) {
   const requestedDirectory = target.directory ? await resolveDirectory(target.directory) : undefined;
-  const connection = getConnection(target.connectionId, requestedDirectory);
-  if (target.connectionId && requestedDirectory && connection?.state.directory !== requestedDirectory) throw new Error("目标页面的工作区已切换，请重新获取 getAppState");
-  if (!allowBackgroundCanvas && target.canvasId && connection?.state.canvasId !== target.canvasId) throw new Error("目标画布已切换，请重新获取 getAppState");
+  const connection = await waitForConnection(target.connectionId, requestedDirectory, signal);
+  if (target.connectionId && requestedDirectory && connection?.state.directory && connection.state.directory !== requestedDirectory) {
+    throw new Error("目标页面的工作区已切换，请重新获取 getAppState");
+  }
+  if (!allowBackgroundCanvas && target.canvasId && connection?.state.canvasId !== target.canvasId) {
+    throw new Error("目标画布已切换，请重新获取 getAppState");
+  }
   const directory = requireDirectory ? requestedDirectory ?? await resolveDirectory(connection?.state.directory ?? undefined) : undefined;
   return { connection, directory };
 }
 
-async function getInstallTarget(target: z.infer<typeof targetSchema>, signal: AbortSignal) {
-  const { connection } = await resolveTarget(target, false);
+async function getInstallTarget(target: NormalizedTarget, signal: AbortSignal) {
+  const { connection } = await resolveTarget(target, false, false, signal);
   if (!connection) throw new Error("请先打开卡布达画布桌面或网页");
   if (!isLocalWorkspaceRequest(connection.response.req)) throw new Error(t`请在桌面端或服务器本机确认安装插件`);
   const directory = target.directory ? connection.state.directory ?? undefined : undefined;
@@ -76,6 +128,7 @@ async function getInstallTarget(target: z.infer<typeof targetSchema>, signal: Ab
 }
 
 async function refreshResources(details: Record<string, unknown>, signal: AbortSignal) {
+  invalidateMcpToolsCache();
   const refreshErrors: string[] = [];
   for (const connection of listConnections()) {
     try { await callControl(connection.id, "refreshResources", details, signal); }
@@ -84,14 +137,20 @@ async function refreshResources(details: Record<string, unknown>, signal: AbortS
   return refreshErrors.length ? { refreshErrors } : {};
 }
 
-function wrapTool(name: string, description: string, schema: object, execute: (args: Record<string, unknown>, target: z.infer<typeof targetSchema>, signal: AbortSignal) => Promise<unknown>): McpTool {
-  // 插件 JSON Schema 的根引用在包裹后仍指向原来的参数对象。
-  const argsSchema = JSON.parse(JSON.stringify(schema).replace(/"\$ref":"#(?=\/|")/g, '"$ref":"#/properties/args'));
+function wrapTool(name: string, description: string, schema: object, execute: (args: Record<string, unknown>, target: NormalizedTarget, signal: AbortSignal) => Promise<unknown>): McpTool {
+  // 插件 JSON Schema 的根引用在包裹后仍指向原来的参数对象；无必填参数时允许省略 args（默认 {}）。
+  const argsSchema = JSON.parse(JSON.stringify(schema).replace(/"\$ref":"#(?=\/|")/g, '"$ref":"#/properties/args')) as { required?: string[] };
+  const hasRequiredArgs = Array.isArray(argsSchema.required) && argsSchema.required.length > 0;
   return {
     name, description,
-    inputSchema: { type: "object", properties: { target: z.toJSONSchema(targetSchema), args: argsSchema }, required: ["args"], additionalProperties: false },
+    inputSchema: {
+      type: "object",
+      properties: { target: z.toJSONSchema(targetInputSchema), args: argsSchema },
+      ...(hasRequiredArgs ? { required: ["args"] } : {}),
+      additionalProperties: false,
+    },
     async execute(input, signal) {
-      const { args, target = {} } = requestSchema.parse(input);
+      const { args, target = {} } = requestSchema.parse(input ?? {});
       return execute(args, target, signal);
     },
   };
@@ -144,16 +203,28 @@ async function assertFileNotOpen(directory: string, path: string) {
 
 export async function getMcpTools(): Promise<McpTool[]> {
   const authorizationSignal = authorizationController.signal;
-  let pluginError: string | undefined;
-  const tools: McpTool[] = [{
-    name: "getAppState", description: t`列出连接的卡布达画布页面及其 connectionId、工作目录、当前画布、已加载画布 canvasIds、项目列表和节点能力。控制多个页面时用 target.connectionId 明确操作对象；画布工具通过 canvasId 指定目标，可并行操作不同画布且不切换界面。市场搜索无需连接页面，服务端工作区工具可显式指定 target.directory。`,
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    async execute() {
-      const workspaceRoot = resolve(dirname(conf.path), "workspaces");
-      await mkdir(workspaceRoot, { recursive: true });
-      return { connections: listConnections(), workspaceRoot, ...(pluginError ? { pluginError } : {}) };
+  // ACT: 插件损坏时仍保留应用管理工具，允许读取错误并修复插件。
+  const { definitions, pluginError } = await loadCachedToolDefinitions();
+  const tools: McpTool[] = [
+    {
+      name: "getAppState",
+      description: t`列出连接的卡布达画布页面及其 connectionId、工作目录、当前画布、已加载画布 canvasIds、项目列表和节点能力。控制多个页面时用 target.connectionId 明确操作对象；画布工具通过 canvasId 指定目标，可并行操作不同画布且不切换界面。若页面位于首页（directory 为 null），请先调用 openProject 或显式传入 target.directory。`,
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      async execute() {
+        const workspaceRoot = resolve(dirname(conf.path), "workspaces");
+        await mkdir(workspaceRoot, { recursive: true });
+        return { connections: listConnections(), workspaceRoot, ...(pluginError ? { pluginError } : {}) };
+      },
     },
-  }];
+    {
+      name: "getKabudaRules",
+      description: "返回 Kabuda Canvas 内置操作与选型规则（MCP 免断连、透明底 PNG / SVG / GIF 参数、52 款模型人民币选型与安全规范）。",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      async execute() {
+        return KABUDA_AGENT_RULES;
+      },
+    },
+  ];
   tools.push(wrapTool("searchPluginMarket", t`搜索卡布达画布插件市场，返回可用于申请安装的插件 ID。`, z.toJSONSchema(searchPluginMarketSchema, { io: "input" }), async (args, _target, signal) =>
     searchPluginMarket(args, signal)));
   tools.push(wrapTool("installMarketPlugin", t`按市场插件 ID 向目标卡布达画布页面请求安装，用户允许后下载并安装。`, z.toJSONSchema(installMarketPluginSchema), async (args, target, signal) => {
@@ -167,19 +238,13 @@ export async function getMcpTools(): Promise<McpTool[]> {
   for (const [name, schema] of Object.entries(uiSchemas)) {
     tools.push(wrapTool(name, uiDescriptions[name as keyof typeof uiSchemas], z.toJSONSchema(schema), async (input, target, signal) => {
       const args = schema.parse(input);
-      const { connection, directory } = await resolveTarget(target, !["openProject", "getSettings", "updateSettings"].includes(name));
+      const { connection, directory } = await resolveTarget(target, !["openProject", "getSettings", "updateSettings"].includes(name), false, signal);
       if (!connection) throw new Error("请先打开卡布达画布桌面或网页");
       if (name === "openProject") await resolveDirectory((args as { directory: string }).directory);
       const result = await callControl(connection.id, name, args, signal, directory);
       return name === "getSettings" || name === "updateSettings" ? redactSecrets(result) : result;
     }));
   }
-  const canvasStub: CanvasContext = { id: "mcp", tools: [], async call() { throw new Error("尚未绑定画布"); } };
-  // ACT: 插件损坏时仍保留应用管理工具，允许读取错误并修复插件。
-  const definitions = await createAgentTools(dirname(conf.path), canvasStub, undefined, false).catch(error => {
-    pluginError = error instanceof Error ? error.message : String(error);
-    return [];
-  });
   for (const definition of definitions) {
     if (definition.name === "searchPluginMarket" || definition.name === "installMarketPlugin") continue;
     if (tools.some(tool => tool.name === definition.name)) throw new Error(t`MCP 工具名称重复：${definition.name}`);
@@ -191,7 +256,7 @@ export async function getMcpTools(): Promise<McpTool[]> {
         return { content: [{ type: "text", text: JSON.stringify(details ?? null) }], details };
       }
       const canvasOperation = canvasOperations.some(operation => operation.name === definition.name);
-      const { connection, directory } = await resolveTarget(target, true, canvasOperation);
+      const { connection, directory } = await resolveTarget(target, true, canvasOperation, signal);
       if (canvasOperation && definition.name !== "switchCanvas" && target.canvasId && typeof args.canvasId === "string" && target.canvasId !== args.canvasId) throw new Error("target.canvasId 与 args.canvasId 必须指向同一画布");
       if (["write", "edit"].includes(definition.name) && typeof args.path === "string") await assertFileNotOpen(directory!, args.path);
       const canvasId = target.canvasId ?? connection?.state.canvasId ?? undefined;
@@ -218,7 +283,7 @@ export async function getMcpTools(): Promise<McpTool[]> {
     const workspaceTool = (await listTools()).find(tool => tool.name === "workspace");
     if (!workspaceTool?.enabled || workspaceTool.loadError) throw new Error("工作区文件工具未启用或加载失败");
     if (!["list", "readBinary"].includes(args.action) && "readOnly" in workspaceTool.config && workspaceTool.config.readOnly === true) throw new Error("当前工作区文件工具为只读模式");
-    const { directory } = await resolveTarget(target);
+    const { directory } = await resolveTarget(target, true, false, signal);
     const source = await resolveWorkspacePath(directory!, args.path);
     signal.throwIfAborted();
     if (args.action === "list") return (await readdir(source.path, { withFileTypes: true })).filter(item => item.isFile() || item.isDirectory()).map(item => ({ name: item.name, type: item.isDirectory() ? "directory" : "file" }));
@@ -262,7 +327,7 @@ export async function getMcpTools(): Promise<McpTool[]> {
     const operation = appOperations.find(item => item.name === args.name);
     if (!operation) throw new Error("应用操作不存在，请查询 listAppOperations");
     const parameters = { ...args.parameters as Record<string, unknown> };
-    if (operation.path.startsWith("/api/agent/")) parameters.directory = (await resolveTarget(target)).directory;
+    if (operation.path.startsWith("/api/agent/")) parameters.directory = (await resolveTarget(target, true, false, signal)).directory;
     const result = await runAppOperation(operation.name, parameters, signal, async details => (await getInstallTarget(target, signal)).confirm(details));
     let refresh = {};
     if (operation.refresh) {
@@ -279,7 +344,7 @@ export async function getMcpTools(): Promise<McpTool[]> {
   });
   tools.push(wrapTool("runAgent", "按用户请求调用卡布达画布内置 Agent，等待本轮完成并返回对话文件与回复；会使用配置的模型。外部 Agent 可直接操作其他工具，仅需要委托内置 Agent 时调用。支持 MCP 取消，历史保存到工作区。", z.toJSONSchema(runAgentSchema), async (input, target, signal) => {
     const args = runAgentSchema.parse(input);
-    const { directory, connection } = await resolveTarget(target, true, true);
+    const { directory, connection } = await resolveTarget(target, true, true, signal);
     let canvasId = target.canvasId ?? connection?.state.canvasId ?? undefined;
     const canvas: CanvasContext | undefined = connection ? {
       get id() { return canvasId ?? "mcp"; }, tools: connection.state.tools,

@@ -42,6 +42,8 @@ export async function createApp({
   const { default: conf } = await import("@/utils/conf");
   const { bootstrapKabudaAccount } = await import("@/utils/channel/kabudaBootstrap");
   await bootstrapKabudaAccount().catch(error => console.error("[Kabuda Canvas] 自动绑定本地密钥失败：", error));
+  const { ensureDefaultMcpSettings } = await import("@/utils/mcp/runtime");
+  ensureDefaultMcpSettings();
   const providerDirectory = resolve(dirname(conf.path), "providers");
   const providerDirectoryInfo = await lstat(providerDirectory).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return null;
@@ -90,7 +92,7 @@ export async function createApp({
     await buildRoute();
     app.use(logger("dev"));
   }
-  app.use(cors());
+  app.use(cors({ exposedHeaders: ["Mcp-Session-Id"] }));
   app.use(languageRequest);
   const { initializeMultiTenantRuntime, multiTenantAccess } = await import("@/utils/multiTenant/runtime");
   initializeMultiTenantRuntime(app);

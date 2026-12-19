@@ -36,16 +36,17 @@
         <el-input-number id="mcpPort" v-model="portDraft" :min="1" :max="65535" :precision="0" controlsPosition="right" size="small" :disabled="saving" />
         <el-button size="small" :loading="saving" :disabled="portDraft === undefined || portDraft === (status?.preferredPort ?? mcpSettings.port)" @click="savePort">保存</el-button>
       </div>
-      <p class="description">默认 10588，占用时自动顺延。保存后自动切换 MCP 端口，地址变化后请重新复制客户端配置。</p>
+      <p class="description">默认 10588，占用时自动顺延；采用无状态 Streamable HTTP 与待机自愈 Stdio 桥接，新开对话或重启画布均无需手动刷新 MCP。</p>
       <el-input :modelValue="status?.endpoint ?? ''" dir="ltr" readonly aria-label="MCP 服务地址" />
       <p v-if="status?.port" class="description">当前本地监听端口：{{ status.port }}</p>
       <p v-if="status?.port && status.port !== status.preferredPort && !status.error" class="description">首选端口 {{ status.preferredPort }} 已被占用，已顺延至 {{ status.port }}。</p>
       <el-alert v-if="status?.error" class="listenerError" :title="status.error" type="error" :closable="false" showIcon />
       <div class="actions">
-        <el-button :icon="IconCopy" :disabled="!mcpSettings.enabled || !status?.endpoint || saving" @click="copyConfig('http')">复制 HTTP 配置</el-button>
-        <el-button v-if="status?.stdio" :icon="IconTerminal2" :disabled="!mcpSettings.enabled || saving" @click="copyConfig('stdio')">复制 stdio 配置</el-button>
+        <el-button :icon="IconCopy" type="primary" plain :disabled="!mcpSettings.enabled || !status?.endpoint || saving" @click="copyConfig('antigravity')">复制 Antigravity 配置</el-button>
+        <el-button :icon="IconCopy" :disabled="!mcpSettings.enabled || !status?.endpoint || saving" @click="copyConfig('http')">复制 Claude Code / Cursor 配置</el-button>
+        <el-button v-if="status?.stdio" :icon="IconTerminal2" :disabled="!mcpSettings.enabled || saving" @click="copyConfig('stdio')">复制 Stdio 自愈桥接</el-button>
       </div>
-      <p class="description">HTTP 配置包含访问凭证，请仅提供给可信的客户端。</p>
+      <p class="description">Antigravity 使用 <code>serverUrl</code>，Claude Code / Cursor 使用 <code>url</code>；HTTP 配置包含访问凭证，请仅提供给可信的客户端。</p>
     </section>
 
     <section class="settingSection" aria-labelledby="mcpSkillTitle">
@@ -172,14 +173,27 @@ async function savePort() {
   }
 }
 
-async function copyConfig(transport: "http" | "stdio") {
+async function copyConfig(transport: "antigravity" | "http" | "stdio") {
   if (!status.value || !mcpSettings.value.enabled) return;
-  const config = transport === "stdio" ? status.value.stdio : {
-    url: status.value.endpoint,
-    headers: { Authorization: `Bearer ${mcpSettings.value.token}` },
-  };
+  const config = transport === "stdio"
+    ? status.value.stdio
+    : transport === "antigravity"
+      ? {
+          serverUrl: status.value.endpoint,
+          headers: { Authorization: `Bearer ${mcpSettings.value.token}` },
+        }
+      : {
+          type: "http",
+          url: status.value.endpoint,
+          headers: { Authorization: `Bearer ${mcpSettings.value.token}` },
+        };
   if (!config) return;
-  await copyText(JSON.stringify({ mcpServers: { toonflow: config } }, null, 2), translate("MCP 配置"), transport === "http");
+  const label = transport === "antigravity"
+    ? "Antigravity MCP 配置"
+    : transport === "stdio"
+      ? "Stdio 自愈桥接配置"
+      : "Claude Code / Cursor MCP 配置";
+  await copyText(JSON.stringify({ mcpServers: { "kabuda-canvas": config } }, null, 2), label, transport !== "stdio");
 }
 
 async function copyText(content: string, title: string, hasCredential = false) {

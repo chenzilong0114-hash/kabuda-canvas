@@ -2,7 +2,9 @@
 
 本手册面向 **AI Coding Agent**（Antigravity / Claude Code / Cursor / Codex / Trae 等），用于在 **macOS（Apple Silicon M1–M4 或 Intel x64）** 上零报错完成 **Kabuda Canvas（卡布达画布）** 的安装、密钥绑定、启动与验收。
 
-> **安全红线**：用户的 `sk-...` API Key 仅可写入本机 `kabuda.config.json` / `.env`（均已在 `.gitignore` 中排除），**严禁**在终端日志、回复消息或任何 Git 提交中明文回显完整密钥。
+> **安全红线**：用户的 `sk-...` API Key 与本机 MCP Bearer Token 仅可写入本机配置文件（`kabuda.config.json` / `.env` / AI 客户端 MCP 配置），**严禁**在终端日志、回复消息或任何 Git 提交中明文回显完整密钥。
+
+> **内置运行规则**：搭建完成后请同时阅读根目录 `AGENTS.md` 与 `packages/mcp/skills/toonflow/SKILL.md`（也可运行 `bun packages/mcp/src/stdio.ts --rules` 查看），遵循 Kabuda AI 52 款模型人民币 `¥` 选型、Seedance 2.6 局部编辑与透明底 PNG / SVG / GIF 规则。
 
 ---
 
@@ -113,11 +115,53 @@ bun run dev
 
 ---
 
-## 6. 验收清单
+## 6. 自动注册免断连 MCP 并加载内置规则（推荐）
+
+Kabuda Canvas 首次启动时默认开启 **无状态自愈 Streamable HTTP MCP**（`http://127.0.0.1:10588/mcp`，新开对话/重启画布均免手动刷新），并在 `data/settings.json` 的 `settings.mcp.token` 中自动生成持久化 Bearer Token：
+
+1. **先备份现有客户端配置**（切勿覆盖用户其他 MCP 服务器）：
+   - **Antigravity** (`~/.gemini/config/mcp_config.json`)：使用 **`"serverUrl"`** + `"headers"`：
+     ```json
+     {
+       "mcpServers": {
+         "toonflow": {
+           "serverUrl": "http://127.0.0.1:10588/mcp",
+           "headers": {
+             "Authorization": "Bearer <TOKEN>"
+           }
+         }
+       }
+     }
+     ```
+   - **Claude Code (`~/.claude.json`) / Cursor / Codex**：使用 `"type": "http"` + **`"url"`** + `"headers"`：
+     ```json
+     {
+       "mcpServers": {
+         "toonflow": {
+           "type": "http",
+           "url": "http://127.0.0.1:10588/mcp",
+           "headers": {
+             "Authorization": "Bearer <TOKEN>"
+           }
+         }
+       }
+     }
+     ```
+2. 将上述 `<TOKEN>` 替换为从本机 `data/settings.json` 读取的 `settings.mcp.token`（切勿在对话中回显）。
+   > 如客户端仅支持 Stdio，可使用内置自愈桥接命令：`bun ~/kabuda-canvas/packages/mcp/src/stdio.ts`（画布未启动或重启时不崩溃退出，自动发现最新端口与 Token）。
+3. **内置操作规则速记**（详见 `AGENTS.md`）：
+   - **人民币明码沟通**：始终用 **RMB `¥`** 报价（绝不使用易引起恐慌的 `积分` 数字），并提醒任务失败 100% 自动退费。
+   - **Seedance 2.6 选型**：原视频局部编辑/续写用 `jimeng-seedance-2.6-pro`（`¥10/条` 一口价，支持 10 路参考视频 0 加价）；10–30s 图生视频性价比首选 `jimeng-seedance-2.6-flash`（`¥6/条` 一口价）；5–10s 多图按秒用 `jimeng-seedance-2.6`（`¥0.80/秒`）。
+   - **透明底 PNG & SVG / GIF**：`banana-3`、`tt-image-2.6`、`gpt-image-2.6-*` 支持 `background: "transparent"`（切勿与 `jpeg` 同用）；`tt-image-2.6` 另支持 `output_format: "svg"`（矢量图）与 `"gif"`（动图，同价）。
+
+---
+
+## 7. 验收清单
 
 1. 确认服务已监听且页面返回 HTTP 200（无控制台崩溃）。
-2. 确认服务端已加载 `kabuda.config.json` 并指向 `https://39.96.211.22`（测试 `curl -sS https://39.96.211.22/api/pricing` 可连通）。
-3. 向用户汇报：
+2. 确认服务端已加载 `kabuda.config.json` 并指向 `https://39.96.211.22`（测试 `curl -sS https://39.96.211.22/api/pricing` 返回 52 款在线模型）。
+3. 确认本机 MCP 端点 `http://127.0.0.1:10588/mcp` 已就绪且已注册到 AI 客户端配置中。
+4. 向用户汇报：
    - 本地项目目录路径（`~/kabuda-canvas`）
-   - 启动命令与本地访问地址（或 `.app` 路径）
-   - 切勿在回复中回显完整 `sk-...` 密钥。
+   - 启动命令、本地访问地址（或 `.app` 路径）与 MCP 就绪状态
+   - 切勿在回复中回显完整 `sk-...` 密钥或 MCP Token。

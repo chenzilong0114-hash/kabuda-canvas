@@ -74,8 +74,22 @@ export function useMcpControl() {
       for (const controller of calls.values()) controller.abort(new Error("MCP 连接已关闭"));
     });
 
+    let stableConnectionId = "";
+    try {
+      const key = "kabuda.mcp.connectionId";
+      const saved = sessionStorage.getItem(key);
+      if (saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(saved)) {
+        stableConnectionId = saved;
+      } else {
+        stableConnectionId = crypto.randomUUID();
+        sessionStorage.setItem(key, stableConnectionId);
+      }
+    } catch {
+      stableConnectionId = crypto.randomUUID();
+    }
+
     async function connect() {
-      const connectionId = crypto.randomUUID();
+      const connectionId = stableConnectionId;
       const connection = new AbortController();
       const signal = AbortSignal.any([lifetime.signal, connection.signal]);
       const headers = { Authorization: `Bearer ${token}`, "x-toonflow-workspace": "1" };

@@ -9,14 +9,45 @@ export const kabudaRechargeShopUrl = "https://wzyp.cn/shop/VU18KPD5";
 export const kabudaImageModels = [
   {
     id: "banana-3",
-    label: "Google 纳米香蕉 3（8K旗舰 · 14图锁脸 · ¥0.27/张）",
+    label: "Google 纳米香蕉 3（8K旗舰 · 14图锁脸 · 透明底 · ¥0.27/张）",
     type: "image" as const,
     mode: ["text", "singleImage", "multiReference"],
     imageRatios: ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "4:5", "5:4", "21:9", "1:4", "4:1", "1:8", "8:1"],
     imageSizes: ["1K", "2K", "4K", "8K"],
+    rules: [
+      {
+        type: "select",
+        field: "background",
+        title: "背景模式",
+        value: "auto",
+        options: [
+          { label: "自动（默认）", value: "auto" },
+          { label: "透明背景 PNG（透明底）", value: "transparent" },
+          { label: "不透明背景", value: "opaque" },
+        ],
+      },
+      {
+        type: "select",
+        field: "thinkingLevel",
+        title: "思考强度",
+        value: "",
+        options: [
+          { label: "默认", value: "" },
+          { label: "极速 minimal", value: "minimal" },
+          { label: "均衡 medium", value: "medium" },
+          { label: "深度思考 high", value: "high" },
+        ],
+      },
+      {
+        type: "switch",
+        field: "web_search",
+        title: "联网参考（实时信息/人物服装查证）",
+        value: false,
+      },
+    ],
     unitRmb: 0.27,
-    summary: "Google 最新一代 8K 视觉一致性天花板（仅 ¥0.27/张），支持 1K–8K 输出、14 种画幅与 14 图参考，多角色锁脸首选。",
-    tags: ["¥0.27/张", "8K旗舰", "14图锁脸"],
+    summary: "Google 最新一代 8K 视觉一致性天花板（仅 ¥0.27/张），支持 1K–8K、14 种画幅、14 图锁脸与原生透明背景 PNG / 联网参考。",
+    tags: ["¥0.27/张", "8K旗舰", "14图锁脸", "透明底"],
   },
   {
     id: "banana-pro",
@@ -36,42 +67,169 @@ export const kabudaImageModels = [
     mode: ["text", "singleImage", "multiReference"],
     imageRatios: ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "4:5", "5:4"],
     imageSizes: ["1K", "2K", "4K"],
+    rules: [
+      {
+        type: "select",
+        field: "thinkingLevel",
+        title: "思考强度",
+        value: "",
+        options: [
+          { label: "默认", value: "" },
+          { label: "极速 minimal", value: "minimal" },
+          { label: "均衡 medium", value: "medium" },
+          { label: "深度思考 high", value: "high" },
+        ],
+      },
+      {
+        type: "switch",
+        field: "web_search",
+        title: "联网参考",
+        value: false,
+      },
+    ],
     unitRmb: 0.22,
     summary: "高颜值角色三视图与连续分镜生图主力（仅 ¥0.22/张，4K 比官方省 73%），支持 14 图保持角色五官与服装零漂移。",
     tags: ["¥0.22/张", "4K省73%", "角色定妆"],
   },
   {
     id: "gpt-image-2.6-sunburst-特价",
-    label: "OpenAI GPT Image 2.6 Sunburst（4K同价 · ¥0.09/张 · 省92%）",
+    label: "OpenAI GPT Image 2.6 Sunburst（4K同价 · 透明底 · ¥0.09/张 · 省92%）",
     type: "image" as const,
     mode: ["text", "singleImage", "multiReference"],
     imageRatios: ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"],
     imageSizes: ["1K", "2K", "4K"],
+    rules: [
+      {
+        type: "select",
+        field: "background",
+        title: "背景模式",
+        value: "auto",
+        options: [
+          { label: "自动（默认）", value: "auto" },
+          { label: "透明背景 PNG（透明底）", value: "transparent" },
+          { label: "不透明背景", value: "opaque" },
+        ],
+      },
+      {
+        type: "select",
+        field: "output_format",
+        title: "输出格式",
+        value: "png",
+        options: [
+          { label: "PNG（支持透明底）", value: "png" },
+          { label: "WebP", value: "webp" },
+          { label: "JPEG（透明底自动转 PNG）", value: "jpeg" },
+        ],
+      },
+      {
+        type: "select",
+        field: "quality",
+        title: "画质档位",
+        value: "",
+        options: [
+          { label: "默认", value: "" },
+          { label: "高品质 high", value: "high" },
+          { label: "标准 medium", value: "medium" },
+        ],
+      },
+    ],
     unitRmb: 0.09,
-    summary: "OpenAI 最新 2.6 增强精修版，1K/2K/4K 全档位同价仅 ¥0.09/张（比官方 4K 立省 92%–97%），多图参考改图首选。",
-    tags: ["4K仅¥0.09", "比官方省92%", "多图精修"],
+    summary: "OpenAI 最新 2.6 增强精修版，1K/2K/4K 全档位同价仅 ¥0.09/张（比官方 4K 立省 92%–97%），支持多图参考改图与原生透明背景 PNG。",
+    tags: ["4K仅¥0.09", "比官方省92%", "透明底"],
   },
   {
     id: "gpt-image-2.6-flare-特价",
-    label: "OpenAI GPT Image 2.6 Flare（4K极速同价 · ¥0.09/张）",
+    label: "OpenAI GPT Image 2.6 Flare（4K极速同价 · 透明底 · ¥0.09/张）",
     type: "image" as const,
     mode: ["text", "singleImage", "multiReference"],
     imageRatios: ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"],
     imageSizes: ["1K", "2K", "4K"],
+    rules: [
+      {
+        type: "select",
+        field: "background",
+        title: "背景模式",
+        value: "auto",
+        options: [
+          { label: "自动（默认）", value: "auto" },
+          { label: "透明背景 PNG（透明底）", value: "transparent" },
+          { label: "不透明背景", value: "opaque" },
+        ],
+      },
+      {
+        type: "select",
+        field: "output_format",
+        title: "输出格式",
+        value: "png",
+        options: [
+          { label: "PNG（支持透明底）", value: "png" },
+          { label: "WebP", value: "webp" },
+          { label: "JPEG（透明底自动转 PNG）", value: "jpeg" },
+        ],
+      },
+      {
+        type: "select",
+        field: "quality",
+        title: "画质档位",
+        value: "",
+        options: [
+          { label: "默认", value: "" },
+          { label: "高品质 high", value: "high" },
+          { label: "标准 medium", value: "medium" },
+        ],
+      },
+    ],
     unitRmb: 0.09,
-    summary: "OpenAI 最新 2.6 极速标准版，1K/2K/4K 全档位同价仅 ¥0.09/张（比官方 4K 立省 92%–97%），适合批量换景抽卡。",
-    tags: ["4K仅¥0.09", "比官方省92%", "极速出图"],
+    summary: "OpenAI 最新 2.6 极速标准版，1K/2K/4K 全档位同价仅 ¥0.09/张（比官方 4K 立省 92%–97%），支持批量换景与透明背景 PNG。",
+    tags: ["4K仅¥0.09", "比官方省92%", "透明底"],
   },
   {
     id: "tt-image-2.6",
-    label: "TT Image 2.6（文字排版/透明底 · ¥0.065/张）",
+    label: "TT Image 2.6（透明底/SVG矢量/GIF动图 · ¥0.065/张）",
     type: "image" as const,
     mode: ["text", "singleImage", "multiReference"],
     imageRatios: ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "2:1", "1:2", "21:9", "9:21"],
     imageSizes: ["1K", "2K", "4K"],
+    rules: [
+      {
+        type: "select",
+        field: "background",
+        title: "背景模式",
+        value: "auto",
+        options: [
+          { label: "自动（默认）", value: "auto" },
+          { label: "透明背景 PNG/WebP（透明底）", value: "transparent" },
+          { label: "不透明背景", value: "opaque" },
+        ],
+      },
+      {
+        type: "select",
+        field: "output_format",
+        title: "输出格式（全格式同价 ¥0.065）",
+        value: "png",
+        options: [
+          { label: "PNG（支持透明底）", value: "png" },
+          { label: "SVG 矢量图（同价）", value: "svg" },
+          { label: "GIF 动图（同价）", value: "gif" },
+          { label: "WebP", value: "webp" },
+          { label: "JPEG（透明底自动转 PNG）", value: "jpeg" },
+        ],
+      },
+      {
+        type: "select",
+        field: "quality",
+        title: "画质档位",
+        value: "",
+        options: [
+          { label: "默认", value: "" },
+          { label: "高品质 high", value: "high" },
+          { label: "标准 medium", value: "medium" },
+        ],
+      },
+    ],
     unitRmb: 0.065,
-    summary: "全场超低成本生图王（仅 ¥0.065/张），支持最多 16 张参考图、精准中英文海报排版与透明背景 PNG 立绘。",
-    tags: ["全场最低¥0.065", "文字排版", "透明背景"],
+    summary: "全场超低成本生图王（仅 ¥0.065/张），支持最多 16 张参考图、精准中英文海报排版、透明背景 PNG 立绘及同价 SVG 矢量 / GIF 动图。",
+    tags: ["全场最低¥0.065", "透明底", "SVG矢量", "GIF动图"],
   },
   {
     id: "muse-image",
@@ -717,7 +875,7 @@ export function buildKabudaLanguageProviderSource(options: {
 export default {
   id: ${JSON.stringify(options.id)},
   label: "Kabuda AI",
-  version: "2.10.0",
+  version: "2.10.1",
   readme: "Kabuda AI 多模态算力网关（严选 OpenAI GPT-6.3/6.2、Anthropic Claude 5.5/5、Google Gemini 4/3.8 御三家最新模型与 DeepSeek V4 全系官方 5 折·24h 通价、Coze 2.2 Turbo 全模态、千问 4 Max、GLM-5.4、MiniMax M4 共 19 款主力推理模型，人民币按量透明结算）。",
   apiUrl: ${JSON.stringify(`${cleanOrigin}/v1`)},
   protocol: "openai-completions",${tokenLine}${rulesBlock}
@@ -735,13 +893,14 @@ export function buildKabudaMediaProviderSource(options: {
 }): string {
   const cleanOrigin = (options.origin || getKabudaGatewayOrigin()).replace(/\/+$/, "");
   const mediaModels = [
-    ...kabudaImageModels.map(({ id, label, type, mode, imageRatios, imageSizes }) => ({
-      id,
-      label,
-      type,
-      mode,
-      imageRatios,
-      imageSizes,
+    ...kabudaImageModels.map(item => ({
+      id: item.id,
+      label: item.label,
+      type: item.type,
+      mode: item.mode,
+      imageRatios: item.imageRatios,
+      imageSizes: item.imageSizes,
+      ...("rules" in item && item.rules ? { rules: item.rules } : {}),
     })),
     ...kabudaVideoModels.map(item => ({
       id: item.id,
@@ -785,7 +944,7 @@ export function buildKabudaMediaProviderSource(options: {
 export default {
   id: ${JSON.stringify(options.id)},
   label: "Kabuda AI",
-  version: "2.10.0",
+  version: "2.10.1",
   readme: "Kabuda AI 官方媒体算力网关（8 款旗舰生图 + 21 款全明星视频：即梦 Seedance 2.6 / 2.6 Flash / 2.6 Pro、Seedance 2.5 全系、可灵 V4.5 45s、万相 HappyWan 45s & 40s 一口价 ¥5、AI 视频去水印、海螺 H3 ¥0.10/秒 + 4 款音频音乐：Suno V6 / V4.5、MiniMax 海螺音乐 2.5+、MiniMax 海螺语音 2.8 HD，人民币余额实时同步至 ${cleanOrigin}）。",${tokenLine}
   rules: ${rulesLiteral},
   models: ${modelsLiteral},
@@ -893,6 +1052,17 @@ export default {
     const resolvedTier = request.size || defaultSize;
     const resolvedRatio = request.ratio || "1:1";
 
+    const other = request?.other && typeof request.other === "object" ? request.other : {};
+    const bgRaw = typeof other.background === "string" ? other.background.trim().toLowerCase() : "";
+    const background = bgRaw && bgRaw !== "auto" ? bgRaw : undefined;
+    let outputFormat = typeof other.output_format === "string" ? other.output_format.trim().toLowerCase() : "";
+    if (background === "transparent" && outputFormat === "jpeg") outputFormat = "png";
+    const quality = typeof other.quality === "string" && other.quality.trim() ? other.quality.trim().toLowerCase() : undefined;
+    const thinkingLevel = typeof other.thinkingLevel === "string" && other.thinkingLevel.trim() ? other.thinkingLevel.trim() : undefined;
+    const webSearch = typeof other.web_search === "boolean" ? other.web_search : undefined;
+    const mimeByFormat = { png: "image/png", webp: "image/webp", jpeg: "image/jpeg", svg: "image/svg+xml", gif: "image/gif" };
+    const defaultMime = mimeByFormat[outputFormat] || "image/png";
+
     const isXingheImg = String(request.model || "").includes("gpt-image-");
     let sizeVal = resolvedTier;
     if (isXingheImg) {
@@ -918,6 +1088,9 @@ export default {
       form.append("output_resolution", String(resolvedTier));
       form.append("aspect_ratio", String(resolvedRatio));
       form.append("response_format", "url");
+      if (background) form.append("background", background);
+      if (outputFormat) form.append("output_format", outputFormat);
+      if (quality) form.append("quality", quality);
       let idx = 0;
       for (const item of inputImages) {
         idx += 1;
@@ -955,6 +1128,11 @@ export default {
         size: sizeVal,
         aspect_ratio: resolvedRatio,
         ...(isXingheImg ? { output_resolution: resolvedTier } : {}),
+        ...(background ? { background } : {}),
+        ...(outputFormat ? { output_format: outputFormat } : {}),
+        ...(quality ? { quality } : {}),
+        ...(thinkingLevel ? { thinkingLevel } : {}),
+        ...(webSearch !== undefined ? { web_search: webSearch } : {}),
         response_format: "url",
         ...(refs.length > 0 && !isXingheImg ? { image: refs } : {}),
       };
@@ -976,7 +1154,7 @@ export default {
     if (items.length === 0) throw new Error("未返回生成图片结果");
     return items.map((it) => {
       if (it.url) return { type: "url", url: it.url, mediaType: "image" };
-      if (it.b64_json) return { type: "base64", data: it.b64_json, mimeType: "image/png", mediaType: "image" };
+      if (it.b64_json) return { type: "base64", data: it.b64_json, mimeType: defaultMime, mediaType: "image" };
       throw new Error("图片结果格式异常");
     });
   },
@@ -1039,9 +1217,23 @@ export default {
     const videos = (await Promise.all(rawVideos.map((it) => ensurePublicUrl(it, "video/mp4")))).filter(Boolean);
     const audios = (await Promise.all(rawAudios.map((it) => ensurePublicUrl(it, "audio/mpeg")))).filter(Boolean);
 
+    let promptText = String(request.prompt || "");
+    if (Array.isArray(request.referenceOrder) && request.referenceOrder.length > 0) {
+      promptText = promptText.replace(/\\{\\{ref (\\d+)\\}\\}/g, (full, numStr) => {
+        const ref = request.referenceOrder[Number(numStr) - 1];
+        if (!ref) return full;
+        if (ref.type === "image") return \`@图片\${ref.index + 1}\`;
+        if (ref.type === "video") return \`@视频\${ref.index + 1}\`;
+        if (ref.type === "audio") return \`@音频\${ref.index + 1}\`;
+        if (ref.type === "firstFrame") return "@图片1";
+        if (ref.type === "lastFrame") return "@图片2";
+        return full;
+      });
+    }
+
     const payload = {
       model: request.model,
-      prompt: request.prompt,
+      prompt: promptText,
       seconds: request.duration || 5,
       resolution: request.resolution || undefined,
       aspect_ratio: request.ratio || "16:9",
@@ -1051,7 +1243,7 @@ export default {
       referenceAudios: audios.length > 0 ? audios : undefined,
       seed: request.seed !== undefined ? request.seed : undefined,
       erase_mode: request.other?.erase_mode || undefined,
-      mode: request.firstFrame || request.lastFrame ? "shouweizhen" : images.length > 0 ? "cankaosheng" : undefined,
+      mode: request.firstFrame || request.lastFrame ? "shouweizhen" : (images.length > 0 || videos.length > 0 || audios.length > 0) ? "cankaosheng" : undefined,
     };
 
     const res = await this.tool.fetch(\`\${base}/v1/videos\`, {

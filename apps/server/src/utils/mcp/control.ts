@@ -20,9 +20,27 @@ export const controlStateSchema = z.object({
 
 type ControlState = z.infer<typeof controlStateSchema>;
 type ControlResult = { result?: unknown; error?: string };
-type Connection = { id: string; state: ControlState; revision: number; response: Response; signal: AbortSignal; pending: Map<string, { parallel: boolean; finish(result: ControlResult): void }> };
+type Connection = {
+  id: string;
+  state: ControlState;
+  revision: number;
+  response: Response;
+  signal: AbortSignal;
+  close(): void;
+  pending: Map<string, { parallel: boolean; finish(result: ControlResult): void }>;
+  queueWaiters: Set<() => void>;
+};
 // ACT: 控制连接只属于当前单进程，重连重新注册，不持久化运行中的命令。
 const connections = new Map<string, Connection>();
+const connectionWaiters = new Set<() => void>();
+
+function notifyConnectionChange() {
+  for (const notify of [...connectionWaiters]) notify();
+}
+
+function notifyQueueWaiters(connection: Connection) {
+  for (const notify of [...connection.queueWaiters]) notify();
+}
 
 export function getMcpSettings() {
   const value = conf.get("settings", {}).mcp as { enabled?: unknown; token?: unknown; port?: unknown } | undefined;
@@ -83,26 +101,106 @@ export function getConnection(id?: string, directory?: string) {
   return matches[0];
 }
 
+function tryResolveConnection(id?: string, directory?: string, allowSoleFallback = false): { found: true; connection?: Connection } | { found: false } {
+  if (id) {
+    const exact = connections.get(id);
+    if (exact) return { found: true, connection: exact };
+    if (allowSoleFallback && connections.size === 1) {
+      const [sole] = connections.values();
+      if (sole && (!directory || !sole.state.directory || sole.state.directory === directory)) {
+        return { found: true, connection: sole };
+      }
+    }
+    return { found: false };
+  }
+  const matches = [...connections.values()].filter(item => !directory || item.state.directory === directory);
+  if (matches.length > 1) throw new Error("存在多个卡布达画布页面，请用 target.connectionId 指定操作目标");
+  if (matches.length === 1) return { found: true, connection: matches[0] };
+  return { found: false };
+}
+
+/** 等待短暂断线重连（最多 3.5 秒），并在仅存在唯一窗口时自动回退到该活跃连接。 */
+export async function waitForConnection(id?: string, directory?: string, signal?: AbortSignal, timeoutMs = 3500): Promise<Connection | undefined> {
+  signal?.throwIfAborted();
+  const immediate = tryResolveConnection(id, directory, true);
+  if (immediate.found) return immediate.connection;
+  if (timeoutMs <= 0) {
+    if (id) throw new Error("卡布达画布页面已断开，请重新调用 getAppState");
+    return undefined;
+  }
+  return new Promise<Connection | undefined>((resolve, reject) => {
+    const onChange = () => {
+      try {
+        const next = tryResolveConnection(id, directory, true);
+        if (next.found) {
+          cleanup();
+          resolve(next.connection);
+        }
+      } catch (error) {
+        cleanup();
+        reject(error);
+      }
+    };
+    const onAbort = () => {
+      cleanup();
+      reject(signal?.reason ?? new Error("操作已取消"));
+    };
+    const timer = setTimeout(() => {
+      cleanup();
+      try {
+        const finalCheck = tryResolveConnection(id, directory, true);
+        if (finalCheck.found) resolve(finalCheck.connection);
+        else if (id) reject(new Error("卡布达画布页面已断开，请重新调用 getAppState"));
+        else resolve(undefined);
+      } catch (error) {
+        reject(error);
+      }
+    }, timeoutMs);
+    const cleanup = () => {
+      clearTimeout(timer);
+      connectionWaiters.delete(onChange);
+      signal?.removeEventListener("abort", onAbort);
+    };
+    connectionWaiters.add(onChange);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export function connectControl(id: string, response: Response) {
-  if (connections.has(id)) throw Object.assign(new Error("控制连接已存在"), { status: 409 });
+  // ACT: 同一标签页软刷新重连时会复用 sessionStorage connectionId；平滑替换旧连接而不是返回 409。
+  const previous = connections.get(id);
+  if (previous) previous.close();
+
   const lifetime = new AbortController();
-  const connection: Connection = { id, response, signal: lifetime.signal, revision: 0, pending: new Map(), state: { directory: null, canvasId: null, panel: "home", projectList: [], tools: [] } };
-  response.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" });
-  response.flushHeaders();
-  connections.set(id, connection);
-  response.write(`data: ${JSON.stringify({ type: "ready" })}\n\n`);
-  const heartbeat = setInterval(() => response.write(": keepalive\n\n"), 20000);
+  const heartbeat = setInterval(() => {
+    if (!response.destroyed && !response.writableEnded) response.write(": keepalive\n\n");
+  }, 20000);
   const socket = response.socket;
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
     clearInterval(heartbeat);
     response.off("close", close);
     socket?.off("close", close);
     if (connections.get(id) === connection) connections.delete(id);
     for (const call of connection.pending.values()) call.finish({ error: "卡布达画布页面已断开，操作已取消" });
+    notifyQueueWaiters(connection);
     lifetime.abort(new Error("卡布达画布页面已断开，操作已取消"));
+    if (!response.destroyed && !response.writableEnded) response.end();
   };
+  const connection: Connection = {
+    id, response, signal: lifetime.signal, close, revision: 0,
+    pending: new Map(), queueWaiters: new Set(),
+    state: { directory: null, canvasId: null, panel: "home", projectList: [], tools: [] },
+  };
+  response.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" });
+  response.flushHeaders();
+  connections.set(id, connection);
+  response.write(`data: ${JSON.stringify({ type: "ready" })}\n\n`);
   response.once("close", close);
   socket?.once("close", close);
+  notifyConnectionChange();
 }
 
 export function updateControlState(id: string, revision: number, state: ControlState) {
@@ -110,6 +208,7 @@ export function updateControlState(id: string, revision: number, state: ControlS
   if (revision <= connection.revision) return;
   connection.revision = revision;
   connection.state = state;
+  notifyConnectionChange();
 }
 
 export function finishControlCall(connectionId: string, callId: string, result: ControlResult) {
@@ -119,13 +218,44 @@ export function finishControlCall(connectionId: string, callId: string, result: 
   call.finish(result);
 }
 
-export function callControl(connectionId: string, name: string, args: Record<string, unknown>, signal: AbortSignal, directory?: string, canvasId?: string) {
+function hasControlConflict(connection: Connection, parallel: boolean): boolean {
+  return connection.pending.size > 0 && (!parallel || [...connection.pending.values()].some(call => !call.parallel));
+}
+
+function waitOneControlTurn(connection: Connection, signal: AbortSignal, remainingMs: number): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const wake = () => { cleanup(); resolve(); };
+    const onAbort = () => { cleanup(); reject(signal.aborted ? signal.reason : connection.signal.reason); };
+    const timer = setTimeout(() => { cleanup(); resolve(); }, remainingMs);
+    const cleanup = () => {
+      clearTimeout(timer);
+      connection.queueWaiters.delete(wake);
+      signal.removeEventListener("abort", onAbort);
+      connection.signal.removeEventListener("abort", onAbort);
+    };
+    connection.queueWaiters.add(wake);
+    signal.addEventListener("abort", onAbort, { once: true });
+    connection.signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+export async function callControl(connectionId: string, name: string, args: Record<string, unknown>, signal: AbortSignal, directory?: string, canvasId?: string) {
   signal.throwIfAborted();
-  const connection = getConnection(connectionId)!;
+  const connection = await waitForConnection(connectionId, directory, signal);
+  if (!connection) throw new Error("请先打开卡布达画布桌面或网页");
   const canvasOperation = canvasOperations.some(operation => operation.name === name);
   const parallel = canvasOperation && !["addCanvas", "switchCanvas", "renameCanvas"].includes(name);
-  // ACT: 画布实例负责各自排队；切换、重命名及应用操作仍独占页面，避免改变并行调用的工作环境。
-  if (connection.pending.size && (!parallel || [...connection.pending.values()].some(call => !call.parallel))) throw new Error("此页面正在执行另一条控制命令，请等待完成");
+  // ACT: 画布实例负责各自排队；切换、重命名及应用操作在冲突时才 await 排队，循环退出到 pending.set 间无 microtask 间隙。
+  const deadline = Date.now() + 15_000;
+  while (hasControlConflict(connection, parallel)) {
+    signal.throwIfAborted();
+    connection.signal.throwIfAborted();
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new Error("此页面正在执行另一条控制命令，请等待完成");
+    await waitOneControlTurn(connection, signal, remaining);
+  }
+  signal.throwIfAborted();
+  connection.signal.throwIfAborted();
   if (directory && connection.state.directory !== directory) throw new Error("工作区已切换，请重新调用 getAppState");
   if (canvasOperation) canvasId = name !== "switchCanvas" && typeof args.canvasId === "string" ? args.canvasId : canvasId ?? connection.state.canvasId ?? undefined;
   const callId = crypto.randomUUID();
@@ -134,6 +264,7 @@ export function callControl(connectionId: string, name: string, args: Record<str
       if (!connection.pending.delete(callId)) return;
       clearTimeout(timer);
       signal.removeEventListener("abort", abort);
+      notifyQueueWaiters(connection);
       if (error !== undefined) reject(new Error(error));
       else resolve(result);
     };
@@ -152,9 +283,6 @@ export function callControl(connectionId: string, name: string, args: Record<str
 }
 
 for (const key of ["settings.mcp.enabled", "settings.mcp.token"] as const) conf.onDidChange(key, () => {
-  for (const connection of connections.values()) {
-    for (const call of connection.pending.values()) call.finish({ error: "MCP 设置已修改，控制命令已取消" });
-    connection.response.end();
-  }
+  for (const connection of [...connections.values()]) connection.close();
   connections.clear();
 });

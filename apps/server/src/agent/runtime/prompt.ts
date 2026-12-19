@@ -1,4 +1,5 @@
 import type { Skill, ToolDefinition } from "@earendil-works/pi-coding-agent";
+import { KABUDA_AGENT_RULES } from "@toonflow/mcp/rules";
 
 export const replyLanguageInstruction = "对话回复沿用用户本轮发言的语言和字形（包括中文简繁），用户指定的回复语言优先。";
 
@@ -51,6 +52,8 @@ export const defaultSystemPrompt = `你是卡布达画布（Kabuda Canvas）的 
 
 ## 本轮可用工具
 {{tools}}{{^tools}}本轮没有可调用的工具，只能进行文字交流，不能声称已经查询外部资料、读取文件或修改项目。{{/tools}}
+
+${KABUDA_AGENT_RULES}
 
 {{#guidelines}}## 工具补充规则
 {{guidelines}}
