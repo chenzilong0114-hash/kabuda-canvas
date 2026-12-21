@@ -42,7 +42,7 @@ export default {
   app: {
     name: "Kabuda Canvas",
     identifier: "com.kabuda.canvas",
-    version: process.env.appVersion ?? "2.11.0",
+    version: process.env.appVersion ?? "2.11.1",
     urlSchemes: ["kabuda-canvas"],
   },
   build: {

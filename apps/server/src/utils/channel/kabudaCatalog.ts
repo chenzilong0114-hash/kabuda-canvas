@@ -1,7 +1,7 @@
 import { getKabudaGatewayOrigin } from "./kabudaBootstrap";
 import type { ModelData } from "./types";
 
-export const KABUDA_CATALOG_VERSION = "2.11.0";
+export const KABUDA_CATALOG_VERSION = "2.11.1";
 export const kabudaGatewayOrigin = getKabudaGatewayOrigin();
 export const kabudaStudioUrl = `${kabudaGatewayOrigin}/`;
 export const kabudaRechargeShopUrl = "https://wzyp.cn/shop/VU18KPD5";
@@ -256,21 +256,68 @@ export const kabudaImageModels = [
   },
 ];
 
-// 21 款全明星在线视频模型（含即梦 Seedance 2.6 全系 · 人民币透明计费）
+// 21 款全明星在线视频模型（含 G18 即梦 Seedance 2.6 官方满血 & 按秒全能 · 人民币透明计费）
 export const kabudaVideoModels = [
   {
-    id: "jimeng-seedance-2.6",
-    label: "即梦 Seedance 2.6 全能按秒（2.6新品 · 30图10视10音0加价 · ¥0.80/秒）",
+    id: "seedance-2.6-guanfang-anmiao",
+    label: "即梦 Seedance 2.6 官方按秒全能（30图10视10音 · 4K · 含视频约¥1.91/秒）",
     type: "video" as const,
     audio: true,
     mode: ["text", "singleImage", ["imageReference:30", "videoReference:10", "audioReference:10"]],
+    durationResolutionMap: [
+      { duration: [4, 5, 8, 10, 15, 20, 30], resolution: ["720P", "1080P", "4K"], ratio: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"] },
+    ],
+    perCall: false,
+    unitRmb: 0.96,
+    summary: "即梦 2.6 官方全能按秒版（4–30 秒，720P/1080P/4K），支持最多 30 图 + 10 视频 + 10 音频参考；720P 无视频约 ¥0.79–0.96/秒、带参考视频约 ¥1.91/秒，按实际扣费多退少补。",
+    tags: ["2.6官方按秒", "30图10视10音", "4K", "按实结"],
+  },
+  {
+    id: "seedance-2.6-guanfang",
+    label: "即梦 Seedance 2.6 官方满血旗舰（免人像认证 · 编辑/延长 · 4K · ¥2.40/秒起）",
+    type: "video" as const,
+    audio: true,
+    mode: ["text", "singleImage", ["imageReference:30", "videoReference:10", "audioReference:10"]],
+    durationResolutionMap: [
+      { duration: [4, 5, 8, 10, 15, 20, 30], resolution: ["720P", "1080P", "4K"], ratio: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"] },
+    ],
+    rules: [
+      {
+        type: "select",
+        field: "_quan_neng_mode",
+        title: "视频参考模式",
+        value: "quan_neng",
+        options: [
+          { label: "全能参考（默认）", value: "quan_neng" },
+          { label: "编辑视频（主体替换/局部重绘，自动时长）", value: "edit" },
+          { label: "延长视频（前向/后向续写串联）", value: "extend" },
+        ],
+      },
+      {
+        type: "switch",
+        field: "web_search",
+        title: "联网搜索（实时热点/人物参考）",
+        value: false,
+      },
+    ],
+    perCall: false,
+    unitRmb: 2.4,
+    summary: "即梦 2.6 官方满血全形态旗舰（4–30 秒，720P/1080P/4K），30 图 + 10 视 + 10 音免人像认证，原生支持视频编辑/局部重绘、延长与联网搜索；720P 无视频约 ¥2.40/秒、带视频约 ¥3.31/秒按实结。",
+    tags: ["2.6满血旗舰", "免人像认证", "视频编辑", "4K"],
+  },
+  {
+    id: "jimeng-seedance-2.6",
+    label: "即梦 Seedance 2.6 图音按秒（2.6新品 · 30图10音 · ¥0.80/秒）",
+    type: "video" as const,
+    audio: true,
+    mode: ["text", "singleImage", ["imageReference:30", "audioReference:10"]],
     durationResolutionMap: [
       { duration: [5, 8, 10, 15, 20, 30], resolution: ["720P"], ratio: ["16:9", "9:16"] },
     ],
     perCall: false,
     unitRmb: 0.8,
-    summary: "字节最新即梦 2.6 全能按秒旗舰（5–30 秒，720P ¥0.80/秒），支持最多 30 图 + 10 视 + 10 音全能参考且参考视频 0 加价。",
-    tags: ["2.6新品", "30图10视10音", "参考视频0加价"],
+    summary: "字节即梦 2.6 图音按秒版（5–30 秒，720P ¥0.80/秒），支持最多 30 图 + 10 音频参考；如需传入参考视频请选用 seedance-2.6-guanfang-anmiao 或 seedance-2.6-guanfang。",
+    tags: ["2.6新品", "30图10音", "¥0.80/秒"],
   },
   {
     id: "jimeng-seedance-2.6-flash",
@@ -285,20 +332,6 @@ export const kabudaVideoModels = [
     unitRmb: 6,
     summary: "即梦 2.6 Flash 极速一口价（4–30 秒统一仅 ¥6/条，比 2.5 Flash 一口价 ¥7 还省 ¥1，跑满 30 秒折仅 ¥0.20/秒），支持 10 图 + 5 音频参考。",
     tags: ["2.6 Flash新品", "30秒仅¥6/条", "折¥0.20/秒"],
-  },
-  {
-    id: "jimeng-seedance-2.6-pro",
-    label: "即梦 Seedance 2.6 一口价（2.6新品 · 4-30秒仅¥10/条）",
-    type: "video" as const,
-    audio: true,
-    mode: ["text", "singleImage", ["imageReference:20", "videoReference:10", "audioReference:10"]],
-    durationResolutionMap: [
-      { duration: [4, 5, 8, 10, 15, 20, 30], resolution: ["720P"], ratio: ["16:9", "9:16"] },
-    ],
-    perCall: true,
-    unitRmb: 10,
-    summary: "即梦 2.6 720P 长镜一口价（4–30 秒统一 ¥10/条，跑满 30 秒折仅 ¥0.33/秒），支持最多 20 图 + 10 视 + 10 音全能参考。",
-    tags: ["2.6新品", "30秒仅¥10/条", "20图10视10音"],
   },
   {
     id: "minimax-hailuo-h3",
@@ -521,20 +554,6 @@ export const kabudaVideoModels = [
     unitRmb: 2,
     summary: "即梦 Seedance 2.0 极速一口价特惠版（720P，4–15 秒同价 ¥2/条，跑满 15 秒折 ¥0.133/秒），支持 6 种画幅与 9 图参考。",
     tags: ["一口价¥2/条", "6种画幅", "9图参考"],
-  },
-  {
-    id: "happywan-20s",
-    label: "万相 HappyWan 40s 一口价（一镜到底仅¥5/条 · 参考视频0加价）",
-    type: "video" as const,
-    audio: true,
-    mode: ["text", "singleImage", ["imageReference:50", "videoReference:10", "audioReference:10"]],
-    durationResolutionMap: [
-      { duration: [4, 5, 8, 10, 15, 20, 30, 40], resolution: ["720P"], ratio: ["16:9", "9:16"] },
-    ],
-    perCall: true,
-    unitRmb: 5,
-    summary: "40 秒一镜到底仅 ¥5/条（原 20 秒免费翻倍至 40 秒，折 ¥0.125/秒），支持 50 图 + 10 视 + 10 音且参考视频 0 加价，省去反复拼接。",
-    tags: ["40秒仅¥5/条", "折¥0.125/秒", "参考视频0加价"],
   },
   {
     id: "jimeng-seedance-2.5-flash-c",
@@ -987,13 +1006,22 @@ export default {
     }
     const sec = Math.max(1, Number(request?.duration || 5));
     const res = String(request?.resolution || "720P").toUpperCase();
+    const hasRefVideo = Array.isArray(request?.videos) && request.videos.length > 0;
     if (model === "omni_flash-10s") return { price: "预计 ¥1.4", tips: "10 秒有声一口价 ¥1.4/条（折 ¥0.14/秒）", totalAmount: 1.4 };
     if (model === "jimeng-seedance-2.0-fast") return { price: "预计 ¥2", tips: "4-15 秒一口价 ¥2/条（跑满 15 秒折 ¥0.133/秒）", totalAmount: 2 };
-    if (model === "happywan-20s") return { price: "预计 ¥5", tips: "4-40 秒 720P 一口价 ¥5/条（折 ¥0.125/秒），参考视频 0 加价", totalAmount: 5 };
     if (model === "jimeng-seedance-2.6-flash") return { price: "预计 ¥6", tips: "即梦 2.6 Flash 4-30 秒一口价 ¥6/条（跑满 30 秒折 ¥0.20/秒）", totalAmount: 6 };
     if (model === "jimeng-seedance-2.5-flash-c") return { price: "预计 ¥7", tips: "4-30 秒 720P 一口价 ¥7/条（含 10图5视5音）", totalAmount: 7 };
-    if (model === "jimeng-seedance-2.6-pro") return { price: "预计 ¥10", tips: "即梦 2.6 4-30 秒一口价 ¥10/条（20图10视10音，跑满折 ¥0.33/秒）", totalAmount: 10 };
     if (model === "jimeng-seedance-2.5-pro") return { price: "预计 ¥10", tips: "5-30 秒满血原生人脸一口价 ¥10/条（折 ¥0.33/秒）", totalAmount: 10 };
+    if (model === "seedance-2.6-guanfang-anmiao") {
+      const rate = res === "4K" ? 3.64 : res === "1080P" ? 2.35 : hasRefVideo ? 1.91 : 0.96;
+      const total = Number((rate * sec).toFixed(2));
+      return { price: \`预计 ¥\${total}\`, tips: \`即梦 2.6 官方按秒约 ¥\${rate}/秒 × \${sec} 秒（按实际多退少补，失败 100% 退费）\`, totalAmount: total };
+    }
+    if (model === "seedance-2.6-guanfang") {
+      const rate = res === "4K" ? 9.56 : res === "1080P" ? 5.93 : hasRefVideo ? 3.31 : 2.4;
+      const total = Number((rate * sec).toFixed(2));
+      return { price: \`预计 ¥\${total}\`, tips: \`即梦 2.6 官方满血约 ¥\${rate}/秒 × \${sec} 秒（支持编辑/延长/免人像认证，按实际多退少补）\`, totalAmount: total };
+    }
     let rate = 0.5;
     if (model === "minimax-hailuo-h3") rate = 0.1;
     else if (model === "video-erase") rate = 0.1;
@@ -1253,6 +1281,8 @@ export default {
       referenceAudios: audios.length > 0 ? audios : undefined,
       seed: request.seed !== undefined ? request.seed : undefined,
       erase_mode: request.other?.erase_mode || undefined,
+      _quan_neng_mode: request.other?._quan_neng_mode || undefined,
+      web_search: request.other?.web_search !== undefined ? request.other.web_search : undefined,
       mode: request.firstFrame || request.lastFrame ? "shouweizhen" : (images.length > 0 || videos.length > 0 || audios.length > 0) ? "cankaosheng" : undefined,
     };
 
