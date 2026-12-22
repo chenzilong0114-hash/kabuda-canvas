@@ -1,7 +1,7 @@
 import { getKabudaGatewayOrigin } from "./kabudaBootstrap";
 import type { ModelData } from "./types";
 
-export const KABUDA_CATALOG_VERSION = "2.12.0";
+export const KABUDA_CATALOG_VERSION = "2.13.0";
 export const kabudaGatewayOrigin = getKabudaGatewayOrigin();
 export const kabudaStudioUrl = `${kabudaGatewayOrigin}/`;
 export const kabudaRechargeShopUrl = "https://wzyp.cn/shop/VU18KPD5";

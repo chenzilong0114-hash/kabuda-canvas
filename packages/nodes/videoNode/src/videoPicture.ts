@@ -1,4 +1,5 @@
 import { markMessages } from "@toonflow/i18n/vue";
+import { buildFfmpegColorFilter, COLOR_GRADING_FIELDS } from "@toonflow/node-shared/colorGrading";
 import videoRegionEditor from "./components/videoRegionEditor.vue";
 import videoColorEditor from "./components/videoColorEditor.vue";
 import videoChromaEditor from "./components/videoChromaEditor.vue";
@@ -32,8 +33,7 @@ export const pictureTools = markMessages([
     { label: "手动调整", values: {} },
   ] }),
   tool("裁剪与尺寸", "resize-video", "调整画面尺寸", [numeric("width", "输出宽度（像素）", 1280, 2, 8192), numeric("height", "输出高度（像素）", 720, 2, 8192)], { editor: videoTransformEditor, icon: IconArrowsDiagonal }),
-  tool("画质与调色", "adjust-video", "画面调色", [numeric("brightness", "亮度", 0, -1, 1, 0.05), numeric("contrast", "对比度", 1, 0, 3, 0.05),
-    numeric("saturation", "饱和度", 1, 0, 3, 0.05), numeric("temperature", "冷暖", 0, -1, 1, 0.05), numeric("sharpness", "锐化", 0, 0, 3, 0.1)], { editor: videoColorEditor, icon: IconColorFilter }),
+  tool("画质与调色", "adjust-video", "画面调色", COLOR_GRADING_FIELDS, { editor: videoColorEditor, icon: IconColorFilter }),
   tool("裁剪与尺寸", "crop-video", "裁剪画面", [choice("ratio", "裁剪比例", ratios), numeric("x", "水平对齐（%）", 50, 0, 100, 0.01), numeric("y", "垂直对齐（%）", 50, 0, 100, 0.01),
     numeric("scale", "裁剪范围（%）", 100, 1, 100, 0.01)], { editor: videoRegionEditor, icon: IconCrop, menuField: "ratio" }),
   tool("人物与背景", "green-screen-editor", "绿幕换背景", [field("key", "要去掉的颜色", "#00ff00", "color"), numeric("similarity", "去除相近颜色的范围", 0.16, 0.01, 1, 0.01),
@@ -117,7 +117,10 @@ export async function runPicture(id: string, job: VideoJob) {
       return filter(transforms.join(","));
     }
     case "resize-video": return filter(fitSize(n("width") - n("width") % 2, n("height") - n("height") % 2));
-    case "adjust-video": return filter(`eq=brightness=${n("brightness")}:contrast=${n("contrast")}:saturation=${n("saturation")},colorbalance=rs=${0.25*n("temperature")}:bs=${-0.25*n("temperature")},unsharp=5:5:${n("sharpness")}`);
+    case "adjust-video": {
+      const gradingValues = Object.fromEntries(COLOR_GRADING_FIELDS.map(f => [f.key, n(f.key)]));
+      return filter(buildFfmpegColorFilter(gradingValues));
+    }
     case "crop-video": {
       const { w, h } = cropSize(width, height, s("ratio"), n("scale"));
       return filter(`crop=${w}:${h}:(iw-ow)*${n("x")/100}:(ih-oh)*${n("y")/100}`);

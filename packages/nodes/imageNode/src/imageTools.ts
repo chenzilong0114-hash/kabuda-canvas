@@ -1,9 +1,11 @@
-import { IconBackground, IconCube, IconEraser, IconFocus2, IconPhotoScan } from "@tabler/icons-vue";
+import { IconBackground, IconColorFilter, IconCube, IconEraser, IconFocus2, IconPhotoScan } from "@tabler/icons-vue";
 import { markMessages } from "@toonflow/i18n/vue";
+import { applyColorGradingToImageData, COLOR_GRADING_FIELDS } from "@toonflow/node-shared/colorGrading";
 import type { MediaTool, MediaToolContext, MediaToolResult } from "@toonflow/node-shared/mediaTools";
 import { runCommand } from "@toonflow/node-shared/mediaCommands";
 import { runMediaModelJob } from "@toonflow/node-shared/mediaModelJob";
 import { readImageBitmap } from "./imageCanvas";
+import imageColorEditor from "./components/imageColorEditor.vue";
 import imageSequenceEditor from "./components/imageSequenceEditor.vue";
 import imageRepairMask from "./components/imageRepairMask.vue";
 import imageUpscaleEditor from "./components/imageUpscaleEditor.vue";
@@ -15,6 +17,8 @@ import { runImageModel } from "./imageModels";
 import { getSequenceFrame, imageTypes, imageSequenceTools, sequenceRatio } from "./imageSequenceTools";
 
 export const imageTools: MediaTool[] = markMessages<MediaTool[]>([
+  { id: "adjust-image", label: "专业调光调色", icon: IconColorFilter, group: "修图", sourceMimeTypes: imageTypes,
+    editor: imageColorEditor, fields: COLOR_GRADING_FIELDS },
   { id: "realEsrgan", modelId: "realEsrgan", label: "高清放大", icon: IconPhotoScan, group: "修图", sourceMimeTypes: imageTypes,
     editor: imageUpscaleEditor, fields: [{ key: "scale", label: "放大倍数", type: "number", min: 2, max: 4, value: 4 }] },
   { id: "migan", modelId: "migan", label: "擦除物体", icon: IconEraser, group: "修图", sourceMimeTypes: imageTypes,
@@ -35,6 +39,31 @@ export async function runImageTool(id: string, context: MediaToolContext): Promi
   const { workspace, source, attachments, signal, outputDirectory, values } = context;
   const tool = imageTools.find(item => item.id === id);
   if (!tool) throw new Error("未知的图片工具");
+  if (id === "adjust-image") {
+    const path = `${outputDirectory}/graded.png`;
+    const image = await readImageBitmap(context, source.url);
+    const canvas = document.createElement("canvas");
+    try {
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) throw new Error("无法创建图片画布");
+      ctx.drawImage(image, 0, 0);
+      const imageData = ctx.getImageData(0, 0, image.width, image.height);
+      signal.throwIfAborted();
+      applyColorGradingToImageData(imageData, values);
+      ctx.putImageData(imageData, 0, 0);
+      const png = await new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob(value => value ? resolve(value) : reject(new Error("图片编码失败")), "image/png"),
+      );
+      signal.throwIfAborted();
+      await workspace.write(path, png, true);
+    } finally {
+      image.close();
+      canvas.width = canvas.height = 0;
+    }
+    return [{ path, mimeType: "image/png", label: tool.label }];
+  }
   if (id === imageAlignmentTool.id) return runImageAlignment(context);
   if (imageProductionTools.includes(tool)) return runProductionImage(tool, context);
   if (id === "normalMap") {

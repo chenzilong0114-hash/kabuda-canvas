@@ -34,7 +34,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import * as three from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { getLightingPosition } from "../imageLighting";
+import { getLightingPosition, type LightingHardness } from "../imageLighting";
 
 const props = defineProps<{
   src: string;
@@ -47,6 +47,8 @@ const props = defineProps<{
   rimElevation: number;
   rimBrightness: number;
   rimColor: string;
+  ambient?: number;
+  hardness?: LightingHardness;
   activeLight: "key" | "rim";
   disabled?: boolean;
 }>();
@@ -90,7 +92,8 @@ const ground = new three.Mesh(new three.CircleGeometry(2.5, 80), new three.MeshS
 ground.rotation.x = -Math.PI / 2;
 ground.position.y = -1.9;
 ground.receiveShadow = true;
-scene.add(imagePlane, frame, ground, new three.AmbientLight(0xffffff, 0.55));
+const ambientLight = new three.AmbientLight(0xffffff, 0.55);
+scene.add(imagePlane, frame, ground, ambientLight);
 const lightSources = (["key", "rim"] as const).map(kind => {
   const bulb = new three.Mesh(new three.SphereGeometry(0.09, 20, 12), new three.MeshBasicMaterial({ toneMapped: false, depthTest: false }));
   const glow = new three.Sprite(new three.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
@@ -142,8 +145,13 @@ function render() {
     camera.updateProjectionMatrix();
   }
   camera.updateMatrixWorld();
+  const ambientRatio = three.MathUtils.clamp(Number.isFinite(props.ambient) ? props.ambient! : 50, 0, 100) / 100;
+  ambientLight.intensity = 0.14 + ambientRatio * 0.96;
+  const hardness = props.hardness ?? "natural";
+  const spotAngle = hardness === "hard" ? 0.68 : hardness === "soft" ? 1.28 : hardness === "volumetric" ? 0.88 : 1.05;
+  const spotPenumbra = hardness === "hard" ? 0.12 : hardness === "soft" ? 1.0 : hardness === "volumetric" ? 0.85 : 0.65;
   imageMaterial.emissive.set(0xffffff);
-  imageMaterial.emissiveIntensity = 0.12;
+  imageMaterial.emissiveIntensity = 0.08 + ambientRatio * 0.08;
   frameMaterial.emissive.set(0x000000);
   lightHandles.value = lightSources.flatMap(({ kind, bulb, glow, lamp, line }) => {
     const isRim = kind === "rim";
@@ -162,7 +170,9 @@ function render() {
     glow.material.opacity = 0.15 + strength * 0.65;
     lamp.position.copy(bulb.position);
     lamp.color.set(color);
-    lamp.intensity = strength * 4.5;
+    lamp.angle = spotAngle;
+    lamp.penumbra = spotPenumbra;
+    lamp.intensity = strength * (hardness === "hard" ? 5.2 : 4.5);
     line.material.color.set(color);
     line.material.opacity = props.activeLight === kind ? 0.42 : 0.14;
     const positions = line.geometry.getAttribute("position");
@@ -327,7 +337,7 @@ onMounted(() => {
 });
 
 watch(() => props.src, loadImage);
-watch(() => [props.azimuth, props.elevation, props.brightness, props.lightColor, props.rimLight, props.rimAzimuth, props.rimElevation, props.rimBrightness, props.rimColor, props.activeLight], scheduleRender);
+watch(() => [props.azimuth, props.elevation, props.brightness, props.lightColor, props.rimLight, props.rimAzimuth, props.rimElevation, props.rimBrightness, props.rimColor, props.ambient, props.hardness, props.activeLight], scheduleRender);
 watch(() => props.rimLight, enabled => { if (!enabled && drag?.kind === "rim") finishDrag(); });
 watch(() => props.disabled, disabled => {
   if (disabled) finishDrag();

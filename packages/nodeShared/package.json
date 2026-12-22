@@ -31,7 +31,8 @@
     "./useModelForm": "./src/useModelForm.ts",
     "./useAudioTranscription": "./src/useAudioTranscription.ts",
     "./useConsistencyCheckAction": "./src/useConsistencyCheckAction.ts",
-    "./groupNodeModels": "./src/groupNodeModels.ts"
+    "./groupNodeModels": "./src/groupNodeModels.ts",
+    "./colorGrading": "./src/colorGrading.ts"
   },
   "scripts": {
     "typecheck": "vue-tsc --noEmit"
