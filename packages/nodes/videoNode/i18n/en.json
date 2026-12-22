@@ -216,5 +216,16 @@
   "排列方向": "Layout direction",
   "裁剪比例": "Crop ratio",
   "遮挡方式": "Mask style",
-  "方向": "Direction"
+  "方向": "Direction",
+  "动作捕捉（视频复刻）": "Motion capture (video remake)",
+  "提取范围": "Capture scope",
+  "仅人物（RVM 抠像后背景置黑）": "Person only (RVM matting, black background)",
+  "完整场景": "Full scene",
+  "深度动捕（灰度深度视频）": "Depth motion capture (grayscale depth video)",
+  "防闪烁强度": "Anti-flicker strength",
+  "中": "Medium",
+  "低": "Low",
+  "高": "High",
+  "线稿动捕（轮廓线稿视频）": "Line-art motion capture (outline video)",
+  "剪影动捕（黑白人形遮罩）": "Silhouette motion capture (black-and-white person mask)"
 }

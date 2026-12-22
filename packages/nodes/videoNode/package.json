@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./portraitMatting": "./src/portraitMatting.ts",
+    "./motionCapture": "./src/motionCapture.ts",
     "./videoFilmstrip": "./src/components/videoFilmstrip.vue",
     "./videoProcessing": "./src/videoProcessing.ts",
     "./rifeFrames": "./src/rifeFrames.ts",

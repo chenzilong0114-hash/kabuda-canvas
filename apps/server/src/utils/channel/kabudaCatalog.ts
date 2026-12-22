@@ -1,7 +1,7 @@
 import { getKabudaGatewayOrigin } from "./kabudaBootstrap";
 import type { ModelData } from "./types";
 
-export const KABUDA_CATALOG_VERSION = "2.11.1";
+export const KABUDA_CATALOG_VERSION = "2.12.0";
 export const kabudaGatewayOrigin = getKabudaGatewayOrigin();
 export const kabudaStudioUrl = `${kabudaGatewayOrigin}/`;
 export const kabudaRechargeShopUrl = "https://wzyp.cn/shop/VU18KPD5";
@@ -256,8 +256,76 @@ export const kabudaImageModels = [
   },
 ];
 
-// 21 款全明星在线视频模型（含 G18 即梦 Seedance 2.6 官方满血 & 按秒全能 · 人民币透明计费）
+// 23 款全明星在线视频模型（含 G18 即梦 Seedance 2.6 官方满血 & 按秒全能、可灵动作控制 V3 与万相视频换人 · 人民币透明计费）
 export const kabudaVideoModels = [
+  {
+    id: "kling-motion-control-v3",
+    label: "可灵 动作控制 V3（视频复刻 · 1图+1动作视频 · ¥0.89/秒起）",
+    type: "video" as const,
+    audio: true,
+    mode: [["imageReference:1", "videoReference:1"]],
+    durationResolutionMap: [
+      { duration: [3, 5, 8, 10, 15, 20, 30], resolution: ["720P"], ratio: ["16:9", "9:16"] },
+    ],
+    rules: [
+      {
+        type: "select",
+        field: "motion_quality",
+        title: "生成质量",
+        value: "std",
+        options: [
+          { label: "标准（约 ¥0.89/秒）", value: "std" },
+          { label: "高品质（约 ¥1.19/秒）", value: "pro" },
+        ],
+      },
+      {
+        type: "select",
+        field: "character_orientation",
+        title: "人物朝向",
+        value: "video",
+        options: [
+          { label: "跟随动作视频（最长 30 秒）", value: "video" },
+          { label: "跟随角色图（最长 10 秒）", value: "image" },
+        ],
+      },
+      {
+        type: "switch",
+        field: "keep_original_sound",
+        title: "保留动作视频原声",
+        value: true,
+      },
+    ],
+    perCall: false,
+    unitRmb: 0.89,
+    summary: "深度动作捕捉复刻：上传 1 张角色图 + 1 段 3–30 秒单人连续动作视频，让图中人物 1:1 复刻原视频的肢体动作与微表情，可保留原声；标准约 ¥0.89/秒、高品质约 ¥1.19/秒，按实结。",
+    tags: ["动作控制", "视频复刻", "微表情", "按实结"],
+  },
+  {
+    id: "wan2.2-animate-mix",
+    label: "万相 视频换人（原场景不变只换主角 · 免提示词 · ¥0.42/秒起）",
+    type: "video" as const,
+    audio: true,
+    mode: [["imageReference:1", "videoReference:1"]],
+    durationResolutionMap: [
+      { duration: [3, 5, 8, 10, 15, 20, 30], resolution: ["720P"], ratio: ["16:9", "9:16"] },
+    ],
+    rules: [
+      {
+        type: "select",
+        field: "motion_quality",
+        title: "生成质量",
+        value: "wan-std",
+        options: [
+          { label: "标准（约 ¥0.42/秒）", value: "wan-std" },
+          { label: "专业（约 ¥0.63/秒）", value: "wan-pro" },
+        ],
+      },
+    ],
+    perCall: false,
+    unitRmb: 0.42,
+    summary: "一键视频换人：上传 1 张人物图 + 1 段单人连续镜头视频，原视频的动作、灯光、运镜与场景完全保留，只把主角换成你的人物，无需写提示词；标准约 ¥0.42/秒、专业约 ¥0.63/秒，按实结。",
+    tags: ["视频换人", "视频复刻", "免提示词", "按实结"],
+  },
   {
     id: "seedance-2.6-guanfang-anmiao",
     label: "即梦 Seedance 2.6 官方按秒全能（30图10视10音 · 4K · 含视频约¥1.91/秒）",
@@ -1012,6 +1080,18 @@ export default {
     if (model === "jimeng-seedance-2.6-flash") return { price: "预计 ¥6", tips: "即梦 2.6 Flash 4-30 秒一口价 ¥6/条（跑满 30 秒折 ¥0.20/秒）", totalAmount: 6 };
     if (model === "jimeng-seedance-2.5-flash-c") return { price: "预计 ¥7", tips: "4-30 秒 720P 一口价 ¥7/条（含 10图5视5音）", totalAmount: 7 };
     if (model === "jimeng-seedance-2.5-pro") return { price: "预计 ¥10", tips: "5-30 秒满血原生人脸一口价 ¥10/条（折 ¥0.33/秒）", totalAmount: 10 };
+    if (model === "kling-motion-control-v3") {
+      const pro = String(request?.other?.motion_quality || "").toLowerCase() === "pro";
+      const rate = pro ? 1.19 : 0.89;
+      const total = Number((rate * sec).toFixed(2));
+      return { price: \`预计 ¥\${total}\`, tips: \`可灵动作控制约 ¥\${rate}/秒 × \${sec} 秒（按动作视频实际时长精准实结，失败 100% 退费）\`, totalAmount: total };
+    }
+    if (model === "wan2.2-animate-mix") {
+      const pro = String(request?.other?.motion_quality || "").toLowerCase() === "wan-pro";
+      const rate = pro ? 0.63 : 0.42;
+      const total = Number((rate * sec).toFixed(2));
+      return { price: \`预计 ¥\${total}\`, tips: \`万相视频换人约 ¥\${rate}/秒 × \${sec} 秒（按参考视频实际时长精准实结，失败 100% 退费）\`, totalAmount: total };
+    }
     if (model === "seedance-2.6-guanfang-anmiao") {
       const rate = res === "4K" ? 3.64 : res === "1080P" ? 2.35 : hasRefVideo ? 1.91 : 0.96;
       const total = Number((rate * sec).toFixed(2));
@@ -1283,6 +1363,9 @@ export default {
       erase_mode: request.other?.erase_mode || undefined,
       _quan_neng_mode: request.other?._quan_neng_mode || undefined,
       web_search: request.other?.web_search !== undefined ? request.other.web_search : undefined,
+      motion_quality: request.other?.motion_quality || undefined,
+      character_orientation: request.other?.character_orientation || undefined,
+      keep_original_sound: request.other?.keep_original_sound !== undefined ? request.other.keep_original_sound : undefined,
       mode: request.firstFrame || request.lastFrame ? "shouweizhen" : (images.length > 0 || videos.length > 0 || audios.length > 0) ? "cankaosheng" : undefined,
     };
 

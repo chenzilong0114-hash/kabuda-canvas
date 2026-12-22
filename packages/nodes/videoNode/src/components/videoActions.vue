@@ -76,7 +76,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import videoFilmstrip from "./videoFilmstrip.vue";
 import { useNode, useVueFlow, type Node } from "@vue-flow/core";
 import { ElButton, ElDialog, ElMessage, ElProgress } from "element-plus";
@@ -213,7 +213,34 @@ function openTool(choice: MediaToolSelection) {
   toolDialog.value?.open(choice);
 }
 
-defineExpose({ open, processing: toolProcessing, createFrameAnalysis: () => createVideoChild(), createRetake: () => createVideoChild(true), creatingAnalysis, tools: videoTools, openTool, toolDialog });
+type ToolJobResult = { nodeId: string; label: string; outputs?: unknown };
+type ToolJob = { toolId: string; label: string; values: Record<string, string | number>; state: "running" | "succeeded" | "failed"; error?: string; results?: ToolJobResult[] };
+const toolJob = shallowRef<ToolJob>();
+
+// 供节点函数（MCP / Agent）后台启动视频工具：立即返回，结果节点生成后可通过 getToolJob 查询。
+async function startTool(toolId: string, values: Record<string, string | number> = {}) {
+  const tool = videoTools.find(item => item.id === toolId);
+  if (!tool) throw new Error("未知的视频处理工具");
+  if (toolProcessing.value || creatingAnalysis.value) throw new Error("视频处理中，请稍后重试");
+  if (props.disabled || !props.file) throw new Error("请先为视频节点选择视频");
+  const dialog = toolDialog.value;
+  if (!dialog) throw new Error("视频工具尚未就绪");
+  visible.value = false;
+  const { done } = await dialog.execute(tool, values);
+  const job: ToolJob = { toolId, label: tool.label, values, state: "running" };
+  toolJob.value = job;
+  done.then(results => { if (toolJob.value === job) toolJob.value = { ...job, state: "succeeded", results }; },
+    (error: unknown) => { if (toolJob.value === job) toolJob.value = { ...job, state: "failed", error: error instanceof Error ? error.message : String(error) }; });
+  return job;
+}
+
+function getToolJob() {
+  const job = toolJob.value;
+  if (!job) return { state: "idle" as const };
+  return { ...job, progress: job.state === "running" ? toolDialog.value?.progress ?? null : undefined };
+}
+
+defineExpose({ open, processing: toolProcessing, createFrameAnalysis: () => createVideoChild(), createRetake: () => createVideoChild(true), creatingAnalysis, tools: videoTools, openTool, toolDialog, startTool, getToolJob });
 
 function readDuration(event: Event) {
   if (!handleLoaded(event)) return;

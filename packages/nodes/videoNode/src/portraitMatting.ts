@@ -3,7 +3,8 @@ import { samplingAxis } from "./videoSubject";
 
 type Axis = ReturnType<typeof samplingAxis>;
 
-function sample(data: Uint8Array | Float32Array, width: number, x: Axis, y: Axis, col: number, row: number, step: number, offset: number) {
+/** 双线性采样交错或平面像素；width 是源数据的行宽（像素），step/offset 选择通道。 */
+export function sample(data: ArrayLike<number>, width: number, x: Axis, y: Axis, col: number, row: number, step: number, offset: number) {
   const top = y.low[row]! * width, bottom = y.high[row]! * width, fy = y.fraction[row]!;
   const left = x.low[col]!, right = x.high[col]!, fx = x.fraction[col]!;
   return (data[(top + left) * step + offset]! * (1 - fx) + data[(top + right) * step + offset]! * fx) * (1 - fy)

@@ -7,6 +7,9 @@ const area = { x: z.number().min(0).lt(100), y: z.number().min(0).lt(100),
 const time = z.number().min(0).max(86400);
 const options = z.discriminatedUnion("operation", [
   z.strictObject({ operation: z.literal("portraitMatting"), outputMode: z.enum(["transparent", "mask"]) }),
+  z.strictObject({ operation: z.literal("motionDepth"), subject: z.enum(["person", "scene"]), smoothing: z.enum(["low", "medium", "high"]) }),
+  z.strictObject({ operation: z.literal("motionLineArt"), subject: z.enum(["person", "scene"]) }),
+  z.strictObject({ operation: z.literal("motionSilhouette") }),
   z.strictObject({ operation: z.literal("restoreSubtitles"), ...area }),
   z.strictObject({ operation: z.literal("readSubtitles"), ...area }),
   z.strictObject({ operation: z.literal("trackTarget"), ...area }),

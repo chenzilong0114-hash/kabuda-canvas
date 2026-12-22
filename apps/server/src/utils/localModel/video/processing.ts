@@ -13,6 +13,7 @@ import { recognizeSubtitles } from "@toonflow/node-video/videoRecognition";
 import { createTargetTracker } from "@toonflow/node-video/videoTracking";
 import { createSubjectProcessor, getSubjectFrameSize } from "@toonflow/node-video/videoSubject";
 import { createPortraitMatting } from "@toonflow/node-video/portraitMatting";
+import { createMotionCapture } from "@toonflow/node-video/motionCapture";
 import { fitsUpscaleSize, predictUpscaleTile, upscaleTiles } from "@toonflow/node-image/upscaleTiles";
 import type { VideoModelOptions } from "@/routes/localModels/processVideo";
 import { prepareWorkspaceFfmpeg } from "@/utils/ffmpeg";
@@ -187,8 +188,12 @@ async function processVideo(ffmpeg: string, source: string, temporary: string, m
   const output = options.operation === "reframe" ? getSubjectFrameSize(width, height, options.aspect) : { width: width * scale, height: height * scale };
   const processSubject = options.operation === "reframe" || options.operation === "blurBackground"
     ? createSubjectProcessor(width, height, options, runLocalModel, lifetime) : undefined;
-  const matting = options.operation === "portraitMatting" ? options.outputMode : undefined;
+  const matting = options.operation === "portraitMatting" ? options.outputMode : options.operation === "motionSilhouette" ? "mask" : undefined;
   const matteFrame = matting ? createPortraitMatting(width, height, matting, runLocalModel, lifetime) : undefined;
+  // 动作捕捉输出单通道灰度引导画面，保留原片音轨以便参考视频带节奏。
+  const motionFrame = options.operation === "motionDepth" || options.operation === "motionLineArt"
+    ? createMotionCapture(width, height, options, runLocalModel, lifetime) : undefined;
+  const gray = matting === "mask" || !!motionFrame;
   try {
     const decoder = startFfmpeg(ffmpeg, [...mediaOptions, "-i", source, "-map", `0:${media.index}`, "-an", "-sn", "-dn",
       "-vf", `setpts=PTS-STARTPTS,fps=${rate.join("/")}:eof_action=pass,scale=${width}:${height}`, "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"], lifetime);
@@ -198,8 +203,8 @@ async function processVideo(ffmpeg: string, source: string, temporary: string, m
     const videoEncoding = transparent
       ? ["-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "22", "-deadline", "good", "-cpu-used", "4", "-row-mt", "1", "-auto-alt-ref", "0"]
       : ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "fast", "-movflags", "+faststart"];
-    const audioEncoding = matting === "mask" ? ["-an"] : ["-map", "1:a?", ...(transparent ? ["-c:a", "libopus", "-b:a", "128k"] : media.copyAudio ? ["-c:a", "copy"] : ["-c:a", "aac", "-b:a", "192k"])];
-    const encoder = startFfmpeg(ffmpeg, ["-f", "rawvideo", "-pix_fmt", transparent ? "rgba" : matting ? "gray" : "rgb24", "-video_size", `${output.width}x${output.height}`,
+    const audioEncoding = options.operation === "portraitMatting" && matting === "mask" ? ["-an"] : ["-map", "1:a?", ...(transparent ? ["-c:a", "libopus", "-b:a", "128k"] : media.copyAudio ? ["-c:a", "copy"] : ["-c:a", "aac", "-b:a", "192k"])];
+    const encoder = startFfmpeg(ffmpeg, ["-f", "rawvideo", "-pix_fmt", transparent ? "rgba" : gray ? "gray" : "rgb24", "-video_size", `${output.width}x${output.height}`,
       "-framerate", `${factor * rate[0]}/${rate[1]}`, "-itsoffset", String(media.offset), "-i", "pipe:0", ...mediaOptions, "-i", source,
       "-map", "0:v:0", ...audioEncoding, "-vf", `pad=ceil(iw/2)*2:ceil(ih/2)*2:color=black@0,setsar=${media.sar}`, "-fps_mode", "passthrough",
       ...videoEncoding, "-n", temporary], lifetime);
@@ -227,6 +232,8 @@ async function processVideo(ffmpeg: string, source: string, temporary: string, m
           }
         } else if (options.operation === "upscale") {
           yield await upscaleFrame(current, width, height, scale, lifetime, fraction => onProgress(completed + fraction, total));
+        } else if (motionFrame) {
+          yield await motionFrame(current);
         } else if (matteFrame) {
           yield await matteFrame(current);
         } else if (processSubject) {

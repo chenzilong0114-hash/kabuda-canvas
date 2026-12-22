@@ -135,7 +135,9 @@ const controller = shallowRef<AbortController>();
 const cancelling = ref(false);
 const busy = computed(() => !!controller.value);
 const progress = ref<number>();
-let job: Promise<void> | undefined;
+let job: Promise<unknown> | undefined;
+const openModelInstaller = inject<((id: string) => Promise<boolean> | undefined) | undefined>("openModelInstaller", undefined);
+type ProcessInput = { values: Record<string, string | number>; attachments: MediaToolAttachment[]; extraAttachments: MediaToolAttachment[]; title: string; rethrow?: boolean };
 
 function applyValues(update: Record<string, string | number>) {
   Object.assign(values.value, update);
@@ -249,10 +251,50 @@ function start() {
   cancelling.value = false;
   close(true);
   const current = controller.value = new AbortController();
-  job = process(selection.value.tool, { ...props.file }, current);
+  job = process(selection.value.tool, { ...props.file }, current, {
+    values: { ...values.value }, attachments: attachments.value, extraAttachments: extraAttachments.value, title: title.value,
+  });
 }
 
-async function process(selected: MediaTool, source: NodeMediaValue, current: AbortController) {
+/**
+ * 供 Agent / 节点函数调用：不打开对话框，按工具默认值合并并校验参数后后台处理，结果同样生成新节点。
+ * 本地模型未就绪时为用户打开安装窗口并报错，安装完成后重试。返回的 done 在处理结束后得到结果节点。
+ */
+async function execute(tool: MediaTool, input: Record<string, string | number> = {}) {
+  if (props.disabled || !props.file) throw new Error("请先为节点选择素材");
+  if (busy.value) throw new Error("素材处理中，请稍后重试");
+  if (tool.accept && tool.attachmentsRequired !== false) throw new Error("此工具需要在界面中选择附加素材");
+  const next: Record<string, string | number> = {};
+  for (const field of tool.fields ?? []) {
+    const value = input[field.key] ?? field.value;
+    if (field.type === "select" && !field.options?.some(option => option.value === value)) throw new Error(`「${translate(field.label)}」的选项无效`);
+    if (field.type === "number" && (typeof value !== "number" || !Number.isFinite(value) || value < (field.min ?? -Infinity) || value > (field.max ?? Infinity))) {
+      throw new Error(`请检查「${translate(field.label)}」的数值`);
+    }
+    next[field.key] = value;
+  }
+  const required = tool.modelId ? [tool.modelId, ...(tool.additionalModelIds ?? [])] : [];
+  if (required.length) {
+    const items = new Map((await model.list()).map(item => [item.id, item]));
+    for (const id of required) {
+      const item = items.get(id);
+      if (item?.canRun) continue;
+      void openModelInstaller?.(id);
+      throw new Error(`需要先安装本地模型「${item?.displayName ? translate(item.displayName) : id}」${openModelInstaller ? "，已为用户打开安装窗口，安装完成后重试" : ""}`);
+    }
+  }
+  if (props.disabled || !props.file) throw new Error("请先为节点选择素材");
+  if (busy.value) throw new Error("素材处理中，请稍后重试");
+  close();
+  progress.value = undefined;
+  cancelling.value = false;
+  const current = controller.value = new AbortController();
+  const done = process(tool, { ...props.file }, current, { values: next, attachments: [], extraAttachments: [], title: translate(tool.label), rethrow: true });
+  job = done.catch(() => undefined);
+  return { done, cancel: () => { if (controller.value === current) cancel(); } };
+}
+
+async function process(selected: MediaTool, source: NodeMediaValue, current: AbortController, input: ProcessInput) {
   const signal = current.signal;
   let directory: string;
   let canvasId: string | undefined;
@@ -261,7 +303,7 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
   let workspace: WorkspaceFiles | undefined;
   const temporaryDirectories: string[] = [];
   const destinations: Node[] = [];
-  const resultTitle = title.value;
+  const resultTitle = input.title;
   const state = {
     source,
     get text() {
@@ -322,8 +364,8 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
     await workspace.mkdir(outputDirectory);
     temporaryDirectories.push(outputDirectory);
     const inputs: string[] = [];
-    const primaryCount = attachments.value.length;
-    const chosen = [...attachments.value, ...extraAttachments.value];
+    const primaryCount = input.attachments.length;
+    const chosen = [...input.attachments, ...input.extraAttachments];
     if (chosen.some(item => item instanceof File)) await workspace.mkdir(inputDirectory);
     for (const [index, file] of chosen.entries()) {
       checkSource();
@@ -341,7 +383,7 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
     }
     checkSource();
     const results = await props.run(selected.id, {
-      directory, source, sourcePreviewUrl: props.src, model, workspace, values: { ...values.value }, attachments: inputs.slice(0, primaryCount),
+      directory, source, sourcePreviewUrl: props.src, model, workspace, values: { ...input.values }, attachments: inputs.slice(0, primaryCount),
       extraAttachments: inputs.slice(primaryCount), outputDirectory, signal,
       reportOutputs: previewOutputs,
       reportProgress: (completed, total) => {
@@ -385,8 +427,11 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
       temporaryDirectories.splice(1);
     });
     ElMessage.success(`已生成 ${destinations.length} 个结果节点`);
+    return destinations.map(item => ({ nodeId: item.id, label: String(item.data?.label ?? ""), outputs: item.data?.outputs }));
   } catch (error) {
     if (!signal.aborted) showNodeError(error, "素材处理失败");
+    if (input.rethrow) throw signal.aborted ? new Error("素材处理已取消") : error;
+    return [];
   } finally {
     resultHost?.discard(destinations.map(item => item.id));
     for (const path of temporaryDirectories) await workspace!.remove(path, true).catch(error => showNodeError(error, "临时素材清理失败"));
@@ -395,7 +440,7 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
   }
 }
 
-defineExpose({ open, busy, close, visible, cancelAndWait });
+defineExpose({ open, busy, close, visible, cancelAndWait, execute, progress });
 </script>
 
 <style scoped lang="scss">

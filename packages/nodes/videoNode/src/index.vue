@@ -150,6 +150,37 @@ nodeTools.register({
   },
 });
 
+nodeTools.register({
+  name: "runMotionCapture",
+  description: "视频复刻 / 深度动作捕捉（本地免费，不消耗算力）：把本节点视频逐帧转成去掉原脸、服装和背景的动作引导视频（mp4，同帧率同时长，保留原音轨），结果自动生成新视频节点，可连到 seedance-2.6-guanfang-anmiao / seedance-2.6-guanfang 作为参考视频驱动新角色。"
+    + "tool：motionDepth=深度动捕（Depth Anything V2 灰度深度，近白远黑，带防闪烁）；motionLineArt=线稿动捕（TEED 白线黑底轮廓）；motionSilhouette=剪影动捕（黑白人形遮罩）。"
+    + "后台运行并立即返回，用 node:getMotionCaptureStatus 查询进度与结果节点；本地模型（depthAnything / teed / rvmMobileNet）未安装时会为用户弹出安装窗口并报错，安装完成后重试。",
+  parameters: z.strictObject({
+    tool: z.enum(["motionDepth", "motionLineArt", "motionSilhouette"]).describe("动作引导类型"),
+    subject: z.enum(["person", "scene"]).optional()
+      .describe("motionDepth / motionLineArt 的提取范围：person=仅人物（Robust Video Matting 抠像后背景置黑，默认）；scene=完整场景（保留背景与运镜结构）"),
+    smoothing: z.enum(["low", "medium", "high"]).optional().describe("仅 motionDepth：防闪烁强度，默认 medium；快速舞蹈用 low，慢动作/固定镜头可用 high"),
+  }),
+  async execute({ tool, subject, smoothing }, { signal }) {
+    signal?.throwIfAborted();
+    if (uploading.value || exporting.value) throw new Error("视频处理中，请稍后重试");
+    if (!actions.value) throw new Error("视频工具尚未就绪");
+    const values = tool === "motionSilhouette" ? {} : { subject: subject ?? "person", ...(tool === "motionDepth" ? { smoothing: smoothing ?? "medium" } : {}) };
+    const job = await actions.value.startTool(tool, values);
+    return { started: true, tool, values, label: job.label, next: "用 node:getMotionCaptureStatus 轮询；state=succeeded 时 results 内为新视频节点 ID 与文件路径" };
+  },
+});
+
+nodeTools.register({
+  name: "getMotionCaptureStatus",
+  description: "查询本节点最近一次 node:runMotionCapture 的状态（idle/running/succeeded/failed）、进度百分比、错误信息与生成的结果视频节点",
+  parameters: z.strictObject({}),
+  execute() {
+    if (!actions.value) throw new Error("视频工具尚未就绪");
+    return actions.value.getToolJob();
+  },
+});
+
 async function resizeVideo(event: Event) {
   const video = event.currentTarget as HTMLVideoElement;
   if (!video.videoWidth || !video.videoHeight) return;

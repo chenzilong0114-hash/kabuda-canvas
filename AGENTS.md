@@ -60,6 +60,15 @@ This repository is **Kabuda Canvas（卡布达画布）**, a clean, ad-free mult
   - Reasoning / scripts: **`deepseek-v4.1-flash`** (`¥1 / ¥4` per 1M, official 50% off 24h) · **`deepseek-v4-pro`** (`¥4.5 / ¥13.5` per 1M, official 50% off 24h) · **`claude-sonnet-5`** (`¥0.45 / ¥2.40` per 1M)
   - Audio & utility: **`suno-v6`** (`¥1.1/次` for 2 songs) · **`speech-2.8`** (`¥0.13/百字`) · **`video-erase`** (`¥0.03–0.10/秒` watermark/subtitle removal)
 
+### 4.1 视频复刻 / 深度动作捕捉选型 (Video Remake / Depth Motion Capture)
+
+- **Local & free motion guides**: video node tool menu 「动作捕捉（视频复刻）」 or node function `node:runMotionCapture` (`tool: "motionDepth" | "motionLineArt" | "motionSilhouette"`, `subject: "person"` = person only / `"scene"` = full scene, `smoothing: "low"|"medium"|"high"` for motionDepth). Runs local ONNX (Depth Anything V2 / TEED / Robust Video Matting) in the background, strips the original face/clothes/background; poll `node:getMotionCaptureStatus` for the result video node. Missing local models open the installer for the user — retry after install. Feed the result as reference video to **`seedance-2.6-guanfang-anmiao`** / **`seedance-2.6-guanfang`** with prompt “严格参考 @视频1 的动作节奏与运镜，人物外观以 @图片1 为准”. Pure grayscale depth loses micro-expressions and hand detail — prefer cloud motion-capture models for real-person product close-ups.
+- **Cloud motion capture**:
+  - **`kling-motion-control-v3`**: 1 character image + 1 continuous 3–30s motion video, the character replicates motion & micro-expressions 1:1; `motion_quality` `std`/`pro`, `character_orientation` `video` (≤30s) / `image` (≤10s), `keep_original_sound` `yes`/`no`; from ~**`¥0.89/秒`**, billed by actual usage.
+  - **`wan2.2-animate-mix`**: 1 person image + 1 single-person continuous-shot video; keeps original scene/lighting/camera and only swaps the person; `motion_quality` `wan-std`/`wan-pro`; from ~**`¥0.42/秒`**, billed by actual usage.
+  - Reference video must be single-person, single continuous shot, ≥3s of effective motion — trim it with the canvas editing tools first otherwise.
+- **Agent auto-selection**: keep original scene, swap the lead → `wan2.2-animate-mix`; borrow motion + micro-expressions into a new scene/character → `kling-motion-control-v3`; heavy restyle / multi-product multi-reference → local `motionDepth`/`motionLineArt` + `seedance-2.6-guanfang`(`-anmiao`).
+
 ---
 
 ## 5. Setup & Development Commands

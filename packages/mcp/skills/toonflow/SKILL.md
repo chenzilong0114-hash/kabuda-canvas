@@ -32,6 +32,14 @@ description: 通过 Kabuda Canvas（原 Toonflow）MCP 操作工作区、实时�
 - **音频与对话**：配音 **`speech-2.8`**（¥0.13/百字 HD）、音乐 **`suno-v6`**（¥1.1 出 2 首）；常驻福利对话 **`deepseek-v4.1-flash`**（¥1/¥4 每百万 tokens，官方 5 折·24h 通价）。
 - **报价与安全铁律**：向用户报价一律用**人民币（¥）**（不用令人困惑的「积分」），严禁打印、回显或提交任何 API Key / MCP Token 凭据。
 
+### 4. 视频复刻 / 深度动作捕捉选型
+- **本地免费动作引导**：视频节点工具菜单「动作捕捉（视频复刻）」或节点函数 `node:runMotionCapture`（`tool: "motionDepth" | "motionLineArt" | "motionSilhouette"`，`subject: "person"`=仅人物 / `"scene"`=完整场景，motionDepth 可选 `smoothing: "low"|"medium"|"high"` 防闪烁），用本地 ONNX（Depth Anything V2 / TEED / Robust Video Matting）导出去掉原脸、服装和背景的动作引导视频（后台运行，用 `node:getMotionCaptureStatus` 轮询结果节点；模型未安装时会为用户弹出安装窗口，装好后重试）。再把结果作为参考视频喂给 **`seedance-2.6-guanfang-anmiao`** / **`seedance-2.6-guanfang`**，提示词写“严格参考 @视频1 的动作节奏与运镜，人物外观以 @图片1 为准”。纯灰度深度会丢失微表情与手部细节，真人带货特写优先用云端动捕模型。
+- **云端动捕**：
+  - **`kling-motion-control-v3`**：1 张角色图 + 1 段 3–30s 连续动作视频，让图中人物 1:1 复刻动作与微表情；`motion_quality` `std`/`pro`，`character_orientation` `video`（≤30s）/`image`（≤10s），`keep_original_sound` `yes`/`no`；约 **¥0.89/秒起**按实结。
+  - **`wan2.2-animate-mix`**：1 张人物图 + 1 段单人连续镜头视频，原场景/灯光/运镜不变只换人；`motion_quality` `wan-std`/`wan-pro`；约 **¥0.42/秒起**按实结。
+  - 参考视频必须单人、单镜头连续、≥3 秒有效运动，否则先用画布剪辑工具裁好。
+- **Agent 自动选型**：保留原场景换主角 → `wan2.2-animate-mix`；借动作+微表情换新场景/新角色 → `kling-motion-control-v3`；大改画风/多商品多参考 → 本地 `motionDepth`/`motionLineArt` + `seedance-2.6-guanfang`(`-anmiao`)。
+
 ---
 
 ## 定位目标
