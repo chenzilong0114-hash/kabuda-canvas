@@ -34,7 +34,7 @@
         </div>
         <template #footer>
           <el-button @click="installFailureVisible = false">稍后</el-button>
-          <el-button tag="a" type="primary" href="https://39.96.211.22/" target="_blank" rel="noopener noreferrer">前往 Kabuda AI 控制台</el-button>
+          <el-button tag="a" type="primary" href="https://czl88api.top/" target="_blank" rel="noopener noreferrer">前往 Kabuda AI 控制台</el-button>
         </template>
       </el-dialog>
     </config-provider>

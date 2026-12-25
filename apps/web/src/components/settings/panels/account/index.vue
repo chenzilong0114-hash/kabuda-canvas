@@ -9,7 +9,7 @@
         </div>
         <div class="profileActions">
           <el-button tag="a" href="https://wzyp.cn/shop/VU18KPD5" target="_blank" rel="noopener noreferrer" text type="primary" :icon="IconCreditCard">购买充值卡</el-button>
-          <el-button tag="a" href="https://39.96.211.22/" target="_blank" rel="noopener noreferrer" text type="primary" :icon="IconExternalLink">Kabuda 控制台</el-button>
+          <el-button tag="a" href="https://czl88api.top/" target="_blank" rel="noopener noreferrer" text type="primary" :icon="IconExternalLink">Kabuda 控制台</el-button>
           <el-button text :icon="IconRefresh" :loading="overviewLoading" :disabled="loggingOut" @click="refreshAccount">刷新同步</el-button>
           <el-button text type="danger" :icon="IconLogout" :loading="loggingOut" @click="logout">退出连接</el-button>
         </div>
@@ -107,10 +107,10 @@
 
         <el-form v-if="authTab === 'apikey'" class="authForm singleColumn" labelPosition="top" :disabled="submitting" @submit.prevent="submitKeyLogin">
           <el-form-item label="Kabuda AI 专属密钥（sk-...）">
-            <el-input v-model="keyForm.apiKey" type="password" showPassword autocomplete="off" placeholder="粘贴在 https://39.96.211.22 复制的 sk-... 密钥" />
+            <el-input v-model="keyForm.apiKey" type="password" showPassword autocomplete="off" placeholder="粘贴在 https://czl88api.top 复制的 sk-... 密钥" />
           </el-form-item>
           <div class="authActions">
-            <el-link href="https://39.96.211.22/" target="_blank" rel="noopener noreferrer" type="primary">
+            <el-link href="https://czl88api.top/" target="_blank" rel="noopener noreferrer" type="primary">
               前往控制台获取密钥<icon-external-link :size="13" aria-hidden="true" />
             </el-link>
             <el-button class="submitButton" type="primary" nativeType="submit" :loading="submitting" :disabled="!keyReady">一键绑定并加载全模型</el-button>
@@ -125,7 +125,7 @@
             <el-input v-model="loginForm.password" type="password" autocomplete="current-password" showPassword placeholder="请输入密码（支持自动签发画布密钥）" />
           </el-form-item>
           <div class="authActions fullSpan">
-            <el-link href="https://39.96.211.22/" target="_blank" rel="noopener noreferrer" type="primary">
+            <el-link href="https://czl88api.top/" target="_blank" rel="noopener noreferrer" type="primary">
               打开网页版控制台<icon-external-link :size="13" aria-hidden="true" />
             </el-link>
             <el-button class="submitButton" type="primary" nativeType="submit" :loading="submitting" :disabled="!loginReady">登录并同步全模型</el-button>

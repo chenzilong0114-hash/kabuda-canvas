@@ -218,6 +218,9 @@ async function main() {
 
   let upstream: UpstreamConnection | null = null;
   let connecting: Promise<UpstreamConnection | null> | null = null;
+  // 客户端手里是不是还停留在待机工具表；画布上线后据此主动通知刷新
+  let standbyServed = false;
+  let activeServer: McpServer | null = null;
 
   async function closeUpstream(target = upstream) {
     if (!target) return;
@@ -288,14 +291,16 @@ async function main() {
   const bridge = serveStdio(() => {
     const server = new McpServer({ name: "kabuda-canvas", version: "2.10.1" }, {
       capabilities: {
-        tools: { listChanged: false },
+        tools: { listChanged: true },
         resources: { subscribe: false, listChanged: false },
       },
       instructions: buildMcpInstructions(true),
     });
+    activeServer = server;
 
     server.server.setRequestHandler("tools/list", async (request, context) => {
       const result = await withUpstream(client => client.listTools(request.params, { signal: context.mcpReq.signal, cacheMode: "refresh" }));
+      standbyServed = !result.ok;
       if (result.ok) {
         const hasRulesTool = result.value.tools.some(item => item.name === "getKabudaRules");
         return hasRulesTool ? result.value : { ...result.value, tools: [...result.value.tools, standbyTools[1]!] };
@@ -336,7 +341,26 @@ async function main() {
     return server;
   }, { onerror: error => console.error(error.message) });
 
+  // ACT: AI 客户端常比画布先启动。画布上线后通知客户端重新拉取工具表，免去重启客户端。
+  let probing = false;
+  const watcher = setInterval(async () => {
+    if (!standbyServed || !activeServer || probing || !discoverTarget(discoveryOpts)) return;
+    probing = true;
+    try {
+      if (await ensureUpstream(false)) {
+        standbyServed = false;
+        activeServer.sendToolListChanged();
+      }
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      probing = false;
+    }
+  }, 2_000);
+  watcher.unref();
+
   const close = async () => {
+    clearInterval(watcher);
     await bridge.close().catch(() => {});
     await closeUpstream();
   };

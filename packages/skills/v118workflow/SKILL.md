@@ -5,7 +5,7 @@ metadata:
   version: "1.1.0"
   displayName: v1.1.8 分集制作流程
   author: Kabuda AI
-  github: https://39.96.211.22
+  github: https://czl88api.top
 ---
 
 # v1.1.8 分集制作流程

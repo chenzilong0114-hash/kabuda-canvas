@@ -6,6 +6,11 @@
   "exports": {
     "./portraitMatting": "./src/portraitMatting.ts",
     "./motionCapture": "./src/motionCapture.ts",
+    "./motionCheck": "./src/motionCheck.ts",
+    "./sceneDetector": "./src/sceneDetector.ts",
+    "./motionReport": "./src/motionReport.ts",
+    "./motionReference": "./src/components/motionReference.vue",
+    "./useMotionReference": "./src/useMotionReference.ts",
     "./videoFilmstrip": "./src/components/videoFilmstrip.vue",
     "./videoProcessing": "./src/videoProcessing.ts",
     "./rifeFrames": "./src/rifeFrames.ts",

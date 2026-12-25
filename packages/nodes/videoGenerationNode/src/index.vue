@@ -12,6 +12,7 @@
     :bottomWidth="660"
     :mediaAspect="displayUrl ? videoAspect : 0">
     <template #topActions>
+      <el-button :icon="IconReplace" text :disabled="!outputFile || generating || deleting || uploading || actions?.processing || actions?.creatingAnalysis" title="换人换物：动作和运镜跟原片，只换你选的几样" @click.stop="actions?.openSwap()">换人换物</el-button>
       <el-button :icon="IconMovie" text :disabled="!outputFile || generating || deleting || uploading || actions?.processing || actions?.creatingAnalysis" @click.stop="actions?.createRetake()">片段重拍</el-button>
       <el-button :icon="IconMusic" text :disabled="!outputFile || generating || deleting || uploading || actions?.processing" @click.stop="actions?.open('extractAudio')">提取声音</el-button>
       <el-button :icon="IconLayersSubtract" text :disabled="!outputFile || generating || deleting || uploading || actions?.processing" @click.stop="actions?.open('separate')">分离音视频</el-button>
@@ -80,6 +81,7 @@
         <div v-if="frameMode" class="referenceHint">
           {{ selectedMode === "startFrameOptional" ? "仅一张图片时作为尾帧；两张图片按顺序作为首帧、尾帧" : "图片引用按顺序作为首帧、尾帧" }}
         </div>
+        <motionReference v-if="motion.active.value" :motion="motion" :disabled="generating || deleting" />
         <promptInput v-if="!data.retake || (sourceFile && trackClips.length)" v-model="editorModel" :text="data.retake ? combinedPromptText : data.prompt" @update:text="value => { if (!data.retake) data.prompt = value; }" :references="promptReferences" :materials="materialMentions" :selectMaterial="selectMaterialReference" :selectAsset="selectAssetReference" expandable />
         <div class="promptFooter">
           <modelSelect
@@ -126,7 +128,7 @@
               :disabled="costBlocked || actions?.processing || cancelling || deleting || uploading || (!generating && !pendingRecovery && (!selectedModel || (data.retake ? !retakeReady : !generationPrompt)))"
               :title="running ? '停止生成' : pendingRecovery ? '复查任务' : data.retake ? '重拍所选片段' : '生成视频'"
               :aria-label="running ? '停止生成' : pendingRecovery ? '复查任务' : data.retake ? '重拍所选片段' : '生成视频'"
-              @click="running ? generationState.cancel().catch(error => showNodeError(error, '停止生成失败')) : startGeneration().catch((error) => showNodeError(error, '视频生成失败'))" />
+              @click="running ? generationState.cancel().catch(error => showNodeError(error, '停止生成失败')) : submitGeneration().catch((error) => showNodeError(error, '视频生成失败'))" />
           </div>
         </div>
       </el-card>
@@ -140,7 +142,7 @@
 import mediaNodePreview from "@toonflow/node-shared/mediaNodePreview";
 import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { ElButton, ElCard, ElOption, ElOptionGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from "element-plus";
-import { IconCameraAi, IconSparkles, IconArrowUp, IconPlayerStop, IconPlayerPlay, IconPlayerPause, IconTrash, IconTransfer, IconMusic, IconLayersSubtract, IconScissors, IconMovie, IconPhotoScan, IconPlayerSkipBack, IconPlayerSkipForward } from "@tabler/icons-vue";
+import { IconCameraAi, IconSparkles, IconArrowUp, IconPlayerStop, IconPlayerPlay, IconPlayerPause, IconTrash, IconTransfer, IconMusic, IconLayersSubtract, IconScissors, IconMovie, IconPhotoScan, IconReplace, IconPlayerSkipBack, IconPlayerSkipForward } from "@tabler/icons-vue";
 import { findNodeModel, getNodeModelIdentity, getNodeModelKey, nodeSkeleton, nodeTools, useNode, useNodeModelMemory, useNodeModelSelection, z, type NodeMediaModel, type NodeMediaResult, type NodeVideoRequest, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import { groupNodeModels } from "@toonflow/node-shared/groupNodeModels";
 import { getVideoRatios } from "@toonflow/providers";
@@ -158,6 +160,8 @@ import { processVideo, spliceVideo } from "@toonflow/node-video/videoProcessing"
 import { getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
 import mediaToolMenu from "@toonflow/node-shared/mediaToolMenu";
 import videoActions from "@toonflow/node-video/videoActions";
+import motionReference from "@toonflow/node-video/motionReference";
+import { motionRoles, useMotionReference, type MotionData } from "@toonflow/node-video/useMotionReference";
 import referenceItem from "@toonflow/node-shared/referenceItem";
 import mediaHistory from "@toonflow/node-shared/mediaHistory";
 import mediaPrice from "@toonflow/node-shared/mediaPrice";
@@ -197,6 +201,7 @@ data.value.generateAudio ??= true;
 data.value.ratio ??= "9:16";
 data.value.other ??= {};
 const { refList, referenceMentions, materialMentions, selectMaterialReference, selectAssetReference, setReferencePreview, removeReference } = useNodeReferences();
+const motion = useMotionReference(computed(() => data.value as MotionData), refList, referenceMentions);
 const models = shallowRef<NodeMediaModel[]>([]);
 const modelsLoading = ref(false);
 const uploading = ref(false);
@@ -500,6 +505,7 @@ watch([selectedModel, () => data.value.duration, () => data.value.resolution, ()
 const modelGroups = computed(() => groupNodeModels(models.value));
 function getGenerationPrompt(prompt: string, references = refList.value) {
   return [
+    motion.notesEnabled.value ? motion.notes.value : "",
     prompt.trim(),
     ...references.flatMap((item, index) => (item.dataType === "STRING" && item.value?.trim() ? [`参考 ${index + 1}：\n${item.value.trim()}`] : [])),
   ]
@@ -690,9 +696,10 @@ function loadModels() {
   modelsRequest = ai.getMediaModels().then((items) => {
     if (disposed || generating.value || deleting.value) return;
     models.value = items.filter(item => item.type === "video" && (!data.value.retake || (item.providerId.toLowerCase() === "toonflow" && item.modelId === "Seedance 2.5")));
-    // ACT: 只给空配置选默认模型（优先上次手动选择的），保留暂时不可用的旧选择及其参数。
+    // ACT: 视频模型价格和用法差别大，由用户自己选；只沿用用户上次手动选过的，没选过就留空提示选择。
+    // 重拍只有一款可用模型，直接带出。保留暂时不可用的旧选择及其参数。
     if (!data.value.model || (data.value.retake && !findNodeModel(models.value, data.value.model))) {
-      const choice = findNodeModel(models.value, modelMemory.get()) ?? modelGroups.value[0]?.models[0];
+      const choice = findNodeModel(models.value, modelMemory.get()) ?? (data.value.retake ? modelGroups.value[0]?.models[0] : undefined);
       data.value.model = choice ? getNodeModelKey(choice) : "";
     }
   }).finally(() => {
@@ -705,6 +712,11 @@ function loadModels() {
 function selectModel(value: string) {
   data.value.model = value;
   if (value) modelMemory.set(value);
+}
+
+/** 界面提交：动作参考不合适时先说明原因，由用户决定是否仍然生成。 */
+async function submitGeneration() {
+  if (pendingRecovery.value || await motion.confirmProblems()) await startGeneration();
 }
 
 async function startGeneration() {
@@ -821,6 +833,10 @@ function getConfig() {
     models: models.value,
     ratios: ratioOptions.value,
     matchingModes: matchingModes.value,
+    ...(motion.active.value ? { motionReference: {
+      issues: motion.issues.value, roles: motion.images.value.map(({ number, label, role }) => ({ reference: number, label, role })),
+      notes: motion.notesEnabled.value ? motion.notes.value : "",
+    } } : {}),
   };
 }
 
@@ -895,11 +911,33 @@ nodeTools.register({
 
 nodeTools.register({
   name: "generateVideo",
-  description: "启动此节点的后台视频生成，使用当前提示词、模型、模式、时长、分辨率、比例和参考素材；立即返回已开始，用 getGenerationStatus 查询完成结果，cancelGeneration 停止生成",
-  parameters: z.strictObject({}),
-  execute(_args, { signal }) {
+  description: "启动此节点的后台视频生成，使用当前提示词、模型、模式、时长、分辨率、比例和参考素材；立即返回已开始，用 getGenerationStatus 查询完成结果，cancelGeneration 停止生成。连接了动捕引导视频时会先体检，不适合会报错并给出改法；用户知情并坚持时才传 ignoreMotionCheck: true",
+  parameters: z.strictObject({ ignoreMotionCheck: z.boolean().optional() }),
+  async execute({ ignoreMotionCheck }, { signal }) {
     signal?.throwIfAborted();
+    const problems = ignoreMotionCheck || pendingRecovery.value ? [] : await motion.findProblems();
+    signal?.throwIfAborted();
+    if (problems.length) throw new Error(`动作参考体检未通过，未开始生成，没有产生费用。${problems.map(item => item.text + item.advice).join("")}`);
     return startGeneration();
+  },
+});
+
+nodeTools.register({
+  name: "setMotionRoles",
+  description: "连接了动捕引导视频时，指定每张参考图的用途：person=人物长相和穿着，product=产品外观，scene=场景和光线，style=风格；reference 为 getConfig 返回的参考编号。notes 控制是否随提示词自动写明每份素材的用途（默认开启）",
+  parameters: z.strictObject({
+    roles: z.array(z.strictObject({ reference: z.number().int().positive(), role: z.enum(motionRoles) })).optional(),
+    notes: z.boolean().optional(),
+  }),
+  execute({ roles, notes }) {
+    if (generating.value || deleting.value) throw new Error("节点正在生成或删除，请稍后修改配置");
+    for (const { reference, role } of roles ?? []) {
+      const image = motion.images.value.find(item => item.number === reference);
+      if (!image) throw new Error(`参考 ${reference} 不是图片`);
+      motion.setRole(image.key, role);
+    }
+    if (notes !== undefined) motion.notesEnabled.value = notes;
+    return getConfig();
   },
 });
 </script>

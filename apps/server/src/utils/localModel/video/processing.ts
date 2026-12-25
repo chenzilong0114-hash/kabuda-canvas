@@ -14,6 +14,7 @@ import { createTargetTracker } from "@toonflow/node-video/videoTracking";
 import { createSubjectProcessor, getSubjectFrameSize } from "@toonflow/node-video/videoSubject";
 import { createPortraitMatting } from "@toonflow/node-video/portraitMatting";
 import { createMotionCapture } from "@toonflow/node-video/motionCapture";
+import { createMotionCheck, motionCheckSize } from "@toonflow/node-video/motionCheck";
 import { fitsUpscaleSize, predictUpscaleTile, upscaleTiles } from "@toonflow/node-image/upscaleTiles";
 import type { VideoModelOptions } from "@/routes/localModels/processVideo";
 import { prepareWorkspaceFfmpeg } from "@/utils/ffmpeg";
@@ -22,7 +23,7 @@ import { requireDirectModelAccess } from "@/utils/multiTenant/gateway";
 import { lockWorkspaceFiles, resolveWorkspacePath } from "@/utils/workspace/files";
 
 // 只允许自包含的视频容器。协议和解封装器白名单同时应用到探测、解码和音轨复用。
-const mediaOptions = ["-protocol_whitelist", "file", "-format_whitelist",
+export const mediaOptions = ["-protocol_whitelist", "file", "-format_whitelist",
   "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,flv,asf,mpeg,mpegts,mpegvideo,ogg,mxf,dv,rm,nut,ivf,h264,hevc,obu,yuv4mpegpipe"];
 const resultPath = /^assets\/[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}\/(?:interpolated\.mp4|result\.(?:mp4|webm|vtt))$/i;
 
@@ -31,7 +32,7 @@ function ratio(value: string | undefined, separator: string) {
   return Number.isSafeInteger(top) && top > 0 && Number.isSafeInteger(bottom) && bottom > 0 ? [top, bottom] : undefined;
 }
 
-async function probeSource(ffprobe: string, source: string, signal: AbortSignal) {
+export async function probeSource(ffprobe: string, source: string, signal: AbortSignal) {
   const { stdout } = await promisify(execFile)(ffprobe, ["-v", "error", ...mediaOptions, "-show_entries",
     "stream=index,codec_type,codec_name,avg_frame_rate,r_frame_rate,width,height,duration,nb_frames,start_time,sample_aspect_ratio:stream_disposition=attached_pic:stream_side_data=rotation:stream_tags=rotate:format=start_time,duration",
     "-of", "json", "-i", source], { encoding: "utf8", signal, windowsHide: true, killSignal: "SIGKILL", maxBuffer: 4 * 1024 * 1024 });
@@ -52,7 +53,7 @@ async function probeSource(ffprobe: string, source: string, signal: AbortSignal)
     estimatedFrames: Number.isSafeInteger(estimatedFrames) && estimatedFrames > 0 ? estimatedFrames : 0, copyAudio };
 }
 
-function startFfmpeg(executable: string, args: string[], signal: AbortSignal) {
+export function startFfmpeg(executable: string, args: string[], signal: AbortSignal) {
   const child = spawn(executable, ["-hide_banner", "-loglevel", "error", "-nostdin", ...args], {
     stdio: "pipe", signal, killSignal: "SIGKILL", windowsHide: true,
   });
@@ -70,7 +71,7 @@ function startFfmpeg(executable: string, args: string[], signal: AbortSignal) {
   return { child, finished };
 }
 
-async function* readFrames(stream: Readable, size: number) {
+export async function* readFrames(stream: Readable, size: number) {
   let frame = Buffer.allocUnsafe(size), filled = 0;
   for await (const chunk of stream) {
     const bytes = chunk as Buffer;
@@ -134,6 +135,35 @@ export async function previewSubtitleFrame(root: string, source: string, time: n
     const image = new PhotonImage(rgba, media.width, media.height);
     try { return image.get_bytes(); } finally { image.free(); }
   } finally { release(); }
+}
+
+/** 动作参考体检：缩小解码后逐帧统计，不加载模型，花钱生成或长时间动捕前先发现不合适的素材。 */
+export async function checkWorkspaceMotion(root: string, source: string, signal: AbortSignal) {
+  requireDirectModelAccess();
+  const input = await resolveWorkspacePath(root, source);
+  const release = lockWorkspaceFiles([input.path]);
+  const stop = new AbortController(), lifetime = AbortSignal.any([signal, stop.signal]);
+  let decoder: ReturnType<typeof startFfmpeg> | undefined;
+  try {
+    if (!(await lstat(input.path)).isFile()) throw Object.assign(new Error("来源必须是当前工作区内的普通文件"), { status: 400 });
+    const tools = await prepareWorkspaceFfmpeg(lifetime);
+    const media = await probeSource(tools.ffprobe, input.path, lifetime);
+    const { width, height } = motionCheckSize(media.width, media.height);
+    const rate = Math.min(30, media.rate[0]! / media.rate[1]!);
+    const check = createMotionCheck(width, height, rate);
+    decoder = startFfmpeg(tools.ffmpeg, [...mediaOptions, "-i", input.path, "-map", `0:${media.index}`, "-an", "-sn", "-dn",
+      "-vf", `setpts=PTS-STARTPTS,fps=${rate}:eof_action=pass,scale=${width}:${height}:flags=area`, "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"], lifetime);
+    decoder.child.stdin.end();
+    async function collect(stream: Readable) {
+      for await (const frame of readFrames(stream, width * height * 3)) check.push(frame);
+    }
+    await Promise.all([decoder.finished, collect(decoder.child.stdout)]);
+    return check.finish();
+  } finally {
+    stop.abort();
+    await decoder?.finished.catch(() => undefined);
+    release();
+  }
 }
 
 function cueTime(seconds: number) {

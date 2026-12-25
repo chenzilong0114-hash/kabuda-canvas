@@ -10,7 +10,7 @@
         <el-button tag="a" size="small" round type="primary" :icon="IconShoppingBag" href="https://wzyp.cn/shop/VU18KPD5" target="_blank" rel="noopener noreferrer">
           购买充值卡
         </el-button>
-        <el-button tag="a" size="small" round plain :icon="IconExternalLink" href="https://39.96.211.22/" target="_blank" rel="noopener noreferrer">
+        <el-button tag="a" size="small" round plain :icon="IconExternalLink" href="https://czl88api.top/" target="_blank" rel="noopener noreferrer">
           网页控制台
         </el-button>
       </div>

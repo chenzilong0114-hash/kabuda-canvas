@@ -73,11 +73,13 @@
     </div>
   </el-dialog>
   <mediaToolDialog ref="toolDialog" :file="file" :src="src" :disabled="disabled || processing || creatingAnalysis" :run="runVideoTool" />
+  <swapDialog ref="swap" :file="file" :src="src" @leave="action => action === 'frames' ? createVideoChild() : open('trim')" />
 </template>
 
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import videoFilmstrip from "./videoFilmstrip.vue";
+import swapDialog from "./swapDialog.vue";
 import { useNode, useVueFlow, type Node } from "@vue-flow/core";
 import { ElButton, ElDialog, ElMessage, ElProgress } from "element-plus";
 import { useNodeFiles, useNodeFfmpeg, useNodeEvent, type WorkspaceFiles, type NodeMediaValue } from "@toonflow/nodes-scaffold/runtime";
@@ -87,6 +89,7 @@ import { useMediaPreview } from "@toonflow/node-shared/mediaPreview";
 import mediaToolDialog from "@toonflow/node-shared/mediaToolDialog";
 import type { MediaToolSelection } from "@toonflow/node-shared/mediaTools";
 import { videoTools, runVideoTool } from "../videoTools";
+import type { SwapPlan } from "../videoSwap";
 
 const props = defineProps<{ file?: NodeMediaValue; src: string; disabled?: boolean }>();
 const { node } = useNode();
@@ -103,6 +106,7 @@ const { src: playbackSrc, preparing: preparingPreview, error: previewError, hand
 const processing = ref(false);
 const creatingAnalysis = ref(false);
 const toolDialog = ref<InstanceType<typeof mediaToolDialog>>();
+const swap = ref<InstanceType<typeof swapDialog>>();
 const toolProcessing = computed(() => processing.value || !!toolDialog.value?.busy);
 const cancelling = ref(false);
 const preview = ref<HTMLVideoElement>();
@@ -207,6 +211,17 @@ async function createVideoChild(retake = false) {
   }
 }
 
+function openSwap() {
+  if (toolProcessing.value || creatingAnalysis.value || props.disabled || !props.file) return;
+  swap.value?.open();
+}
+
+async function createSwap(plan: SwapPlan) {
+  if (props.disabled || !props.file) throw new Error("请先为视频节点选择视频");
+  if (!swap.value) throw new Error("视频工具尚未就绪");
+  return await swap.value.build(plan);
+}
+
 function openTool(choice: MediaToolSelection) {
   if (toolProcessing.value || creatingAnalysis.value || props.disabled || !props.file) return;
   visible.value = false;
@@ -240,7 +255,7 @@ function getToolJob() {
   return { ...job, progress: job.state === "running" ? toolDialog.value?.progress ?? null : undefined };
 }
 
-defineExpose({ open, processing: toolProcessing, createFrameAnalysis: () => createVideoChild(), createRetake: () => createVideoChild(true), creatingAnalysis, tools: videoTools, openTool, toolDialog, startTool, getToolJob });
+defineExpose({ open, processing: toolProcessing, createFrameAnalysis: () => createVideoChild(), createRetake: () => createVideoChild(true), openSwap, createSwap, creatingAnalysis, tools: videoTools, openTool, toolDialog, startTool, getToolJob });
 
 function readDuration(event: Event) {
   if (!handleLoaded(event)) return;

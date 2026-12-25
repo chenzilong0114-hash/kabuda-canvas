@@ -59,7 +59,7 @@
         <h2 id="kabudaMatrixTitle">精选御三家与全明星视频/生图阵容（人民币明码实结 · 直省 50%–97%）</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <a class="studioLink" href="https://wzyp.cn/shop/VU18KPD5" target="_blank" rel="noopener noreferrer">购买充值卡<icon-chevron-right :size="15" aria-hidden="true" /></a>
-          <a class="studioLink" href="https://39.96.211.22/" target="_blank" rel="noopener noreferrer">算力控制台<icon-chevron-right :size="15" aria-hidden="true" /></a>
+          <a class="studioLink" href="https://czl88api.top/" target="_blank" rel="noopener noreferrer">算力控制台<icon-chevron-right :size="15" aria-hidden="true" /></a>
         </div>
       </div>
       <div class="matrixGrid">

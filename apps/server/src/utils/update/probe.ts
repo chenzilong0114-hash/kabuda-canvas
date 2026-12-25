@@ -25,7 +25,7 @@ const GITHUB_RAW_PACKAGE_URL = "https://raw.githubusercontent.com/chenzilong0114
 const GITHUB_REPO_URL = "https://github.com/chenzilong0114-hash/kabuda-canvas";
 
 const DEFAULT_AGENT_UPGRADE_PROMPT =
-  "请帮我把本机 Kabuda Canvas 升级到最新版本：先从 https://github.com/chenzilong0114-hash/kabuda-canvas（或国内镜像 https://39.96.211.22/downloads/kabuda-canvas-source.tar.gz）拉取最新源码，保留现有 data/ 目录、登录态与 MCP Token，重新构建并重启 Kabuda Canvas，完成后验证 MCP 10588 端口和最新模型列表。";
+  "请帮我把本机 Kabuda Canvas 升级到最新版本：先从 https://github.com/chenzilong0114-hash/kabuda-canvas（或国内镜像 https://czl88api.top/downloads/kabuda-canvas-source.tar.gz）拉取最新源码，保留现有 data/ 目录、登录态与 MCP Token，重新构建并重启 Kabuda Canvas，完成后验证 MCP 10588 端口和最新模型列表。";
 
 const SEMVER_PATTERN = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
 

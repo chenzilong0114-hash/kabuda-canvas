@@ -3,7 +3,7 @@
     <section class="developmentNotice" aria-labelledby="developmentTitle">
       <div class="noticeContent">
         <h3 id="developmentTitle">Kabuda AI 企业算力网关</h3>
-        <p>当前客户端已直连 Kabuda AI 多模态算力枢纽 (https://39.96.211.22/)。</p>
+        <p>当前客户端已直连 Kabuda AI 多模态算力枢纽 (https://czl88api.top/)。</p>
       </div>
     </section>
   </div>

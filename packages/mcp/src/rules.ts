@@ -32,12 +32,23 @@ export const KABUDA_AGENT_RULES = `## Kabuda Canvas 内置操作与选型规则
 - **报价与安全铁律**：向用户报价一律使用**人民币（¥）**（不要使用令人困惑的「积分」单位），说明视频生成失败会自动全额退费；严禁打印、回显或写入任何 \`sk-...\` API Key 或 MCP Bearer Token。
 
 ### 4. 视频复刻 / 深度动作捕捉选型
-- **本地免费动作引导**：视频节点工具菜单「动作捕捉（视频复刻）」或节点函数 \`node:runMotionCapture\`（\`tool: "motionDepth" | "motionLineArt" | "motionSilhouette"\`，\`subject: "person"\`=仅人物 / \`"scene"\`=完整场景，motionDepth 可选 \`smoothing: "low"|"medium"|"high"\` 防闪烁），用本地 ONNX（Depth Anything V2 / TEED / Robust Video Matting）导出去掉原脸、服装和背景的动作引导视频（后台运行，用 \`node:getMotionCaptureStatus\` 轮询结果节点；模型未安装时会为用户弹出安装窗口，装好后重试）。再把结果作为参考视频喂给 **\`seedance-2.6-guanfang-anmiao\`** / **\`seedance-2.6-guanfang\`**，提示词写“严格参考 @视频1 的动作节奏与运镜，人物外观以 @图片1 为准”。纯灰度深度会丢失微表情与手部细节，真人带货特写优先用云端动捕模型。
+- **先选做法**：对原片调用 \`node:checkMotion\`（本地约 1 秒，免费）看时长和切换次数，再按下面选，并把做法和预估价格告诉用户：
+  1. **换人换物**（30 秒内、切换少，场景不换）：视频节点 \`node:createSwap\`，例如 \`{"replacements":[{"kind":"product","what":"手里的咖啡","imageNodeId":"…"}]}\`。原片直接当参考视频，自动连线并写好提示词，不生成。人物图用三视图最稳。成片沿用原片场景和构图，商用前提醒用户确认原片授权。
+  2. **拉帧复刻**（跳剪密集的卡点片，或要整条换场景）：逐帧拉片节点 \`node:analyze\` → \`node:buildRemake\`（\`motion: "all"\` 全部真动，\`"saving"\` 短镜头只出图；几套穿搭就按镜头分几次搭）→ 用户把图放进返回的 \`slots\` → \`node:generateRemake\` 先 \`stage: "image"\` 再 \`"video"\`，第一次调用只返回数量和预估价，用户同意后带 \`confirmed: true\` → \`node:composeRemake\`。
+  3. **套结构**（口播、种草、讲痛点，学卖货顺序）：先按原片镜头写新脚本，作为 \`script\` 传给 \`node:buildRemake\`；只写用户提供的卖点，不编功效、数据和评价。
+  4. **深度动捕**（多人、群舞、复杂动作，人和景都换）：按下面步骤做。
+- **本地免费动作引导**：视频节点工具菜单「动作捕捉（视频复刻）」或节点函数 \`node:runMotionCapture\`，按顺序做：
+  1. 原片有镜头切换或超过 10 秒：\`tool: "motionSegments"\` 切成 3–8 秒片段，之后每段单独动捕、单独生成，最后剪辑拼接。
+  2. \`tool: "motionDepth"\`，\`subject\` 默认 \`"guide"\`（人物 + 与人物相接的产品 + 简化场景，带货、换背景用它）；\`"scene"\` 保留原片完整布景；\`"person"\` 背景纯黑，成片容易像抠图，非必要不用。可选 \`smoothing: "low"|"medium"|"high"\`。也可用 \`"motionLineArt"\` / \`"motionSilhouette"\`。后台运行，用 \`node:getMotionCaptureStatus\` 轮询；模型未安装时会为用户弹出安装窗口，装好后重试。
+  3. 把引导视频、人物图、产品图、空场景图连到支持参考视频的 Seedance 视频生成节点。节点会自动体检并写明每份素材“只采用什么、不采用什么”，用 \`node:getConfig\` 的 \`motionReference\` 查看问题和分工，分工不对用 \`node:setMotionRoles\` 改。
+  4. 提示词只写外观、材质、光线，**不要再描述动作**，也不要写“灰色”“深度图”。
+  5. \`node:generateVideo\` 体检不通过会直接报错且不产生费用；先按提示修改，用户知情并坚持时才传 \`ignoreMotionCheck: true\`。先生成一段确认效果，再做其余片段。
+- 深度引导会带着原片的服装轮廓：原片穿短裤而目标穿长裙时容易走样，优先选轮廓接近的穿搭。纯灰度会丢失微表情与手部细节，真人特写优先用云端动捕模型。
 - **云端动捕**：
   - **\`kling-motion-control-v3\`**：1 张角色图 + 1 段 3–30s 连续动作视频，让图中人物 1:1 复刻动作与微表情；\`motion_quality\` \`std\`/\`pro\`，\`character_orientation\` \`video\`（≤30s）/\`image\`（≤10s），\`keep_original_sound\` \`yes\`/\`no\`；约 **¥0.89/秒起**按实结。
   - **\`wan2.2-animate-mix\`**：1 张人物图 + 1 段单人连续镜头视频，原场景/灯光/运镜不变只换人；\`motion_quality\` \`wan-std\`/\`wan-pro\`；约 **¥0.42/秒起**按实结。
   - 参考视频必须单人、单镜头连续、≥3 秒有效运动，否则先用画布剪辑工具裁好。
-- **Agent 自动选型**：保留原场景换主角 → \`wan2.2-animate-mix\`；借动作+微表情换新场景/新角色 → \`kling-motion-control-v3\`；大改画风/多商品多参考 → 本地 \`motionDepth\`/\`motionLineArt\` + \`seedance-2.6-guanfang\`(\`-anmiao\`)。`;
+- **选型参考**（先报价，由用户决定模型）：保留原场景只换主角 → \`createSwap\` + \`wan2.2-animate-mix\`；同时换产品或多样东西 → \`createSwap\` + 支持多图和参考视频的模型；借动作+微表情换新场景/新角色 → \`kling-motion-control-v3\`；跳剪密集的卡点片 → 拉帧复刻；大改画风/多商品多参考 → 本地 \`motionDepth\`（\`guide\`） + \`seedance-2.6-guanfang\`(\`-anmiao\`)。`;
 
 export function buildMcpInstructions(hasResources = true): string {
   return [

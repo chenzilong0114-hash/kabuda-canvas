@@ -4,6 +4,7 @@ const endpoints = {
   image: "/api/localModels/processImage",
   video: "/api/localModels/processVideo",
   audio: "/api/localModels/processAudio",
+  breakdown: "/api/localModels/breakdownVideo",
 };
 
 export async function requestMediaModel(endpoint: string, input: object, signal?: AbortSignal) {

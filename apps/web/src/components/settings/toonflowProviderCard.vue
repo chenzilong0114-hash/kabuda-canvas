@@ -14,10 +14,10 @@
         <div class="providerMeta">
           <span v-if="providerLoaded" class="loadedStatus">
             <icon-circle-check class="statusIcon" :size="14" aria-hidden="true" />
-            <span>已连接 39.96.211.22</span>
+            <span>已连接 czl88api.top</span>
           </span>
           <el-text v-if="provider" class="modelCount" size="small">{{ provider.models.length }} 个模型</el-text>
-          <el-link class="websiteLink" href="https://39.96.211.22/" target="_blank" rel="noopener noreferrer" type="primary">
+          <el-link class="websiteLink" href="https://czl88api.top/" target="_blank" rel="noopener noreferrer" type="primary">
             打开 Kabuda AI 控制台<icon-external-link :size="12" aria-hidden="true" />
           </el-link>
         </div>

@@ -6,7 +6,12 @@ import { resolveInstalledModel } from "@/utils/localModel";
 
 let activeRuns = 0;
 const idle = new Map<string, { group: string; child: ChildProcess; timer: ReturnType<typeof setTimeout> }>();
-const pairedModels: Record<string, string> = { ppOcrV5Det: "subtitles", ppOcrV5Rec: "subtitles", migan: "subtitles", palmDetection: "hands", handPose: "hands" };
+const pairedModels: Record<string, string> = { ppOcrV5Det: "subtitles", ppOcrV5Rec: "subtitles", migan: "subtitles", palmDetection: "hands", handPose: "hands",
+  // 动作捕捉逐帧交替运行抠像与深度 / 线稿模型，不成对保留会让每一帧都重启进程并重新加载模型。
+  rvmMobileNet: "motion", depthAnything: "motion", teed: "motion" };
+
+// 动态尺寸的 ViT 在 CoreML 上每帧耗时数十秒，CPU 只需一两秒；macOS 的自动模式直接使用 CPU。
+const cpuOnMac = new Set(["depthAnything"]);
 
 function discardWorker(key: string, entry: { child: ChildProcess; timer: ReturnType<typeof setTimeout> }) {
   idle.delete(key);
@@ -58,6 +63,7 @@ export async function runOnnxModel(request: LocalModelRunRequest, signal?: Abort
         device = "cpu";
       }
     }
+    if (process.platform === "darwin" && device !== "gpu" && cpuOnMac.has(model.id)) device = "cpu";
     signal?.throwIfAborted();
     const key = JSON.stringify([model.id, model.path, model.sha256, runtime.path, runtime.sha256, device ?? "auto"]);
     const group = pairedModels[model.id] ?? "";

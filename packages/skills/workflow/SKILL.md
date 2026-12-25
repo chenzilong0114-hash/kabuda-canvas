@@ -5,7 +5,7 @@ metadata:
  version: "4.2.0"
  displayName: 视频制作工作流
  author: Kabuda AI
- github: https://39.96.211.22
+ github: https://czl88api.top
 ---
 
 # 视频制作工作流

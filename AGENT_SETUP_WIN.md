@@ -33,7 +33,7 @@ git clone --depth 1 https://github.com/chenzilong0114-hash/kabuda-canvas.git "$e
 若国内网络访问 GitHub 超时或缓慢，自动改用国内直连镜像：
 
 ```powershell
-Invoke-WebRequest -Uri "https://39.96.211.22/downloads/kabuda-canvas-source.zip" -OutFile "$env:TEMP\kabuda-canvas-source.zip"
+Invoke-WebRequest -Uri "https://czl88api.top/downloads/kabuda-canvas-source.zip" -OutFile "$env:TEMP\kabuda-canvas-source.zip"
 Expand-Archive -Path "$env:TEMP\kabuda-canvas-source.zip" -DestinationPath "$env:USERPROFILE\kabuda-canvas" -Force
 Remove-Item "$env:TEMP\kabuda-canvas-source.zip" -Force
 ```
@@ -46,7 +46,7 @@ Remove-Item "$env:TEMP\kabuda-canvas-source.zip" -Force
 
 ```json
 {
-  "baseUrl": "https://39.96.211.22",
+  "baseUrl": "https://czl88api.top",
   "apiKey": "<用户的 sk-... 密钥>"
 }
 ```
@@ -54,7 +54,7 @@ Remove-Item "$env:TEMP\kabuda-canvas-source.zip" -Force
 同时写入 `.env`：
 
 ```env
-KABUDA_API_URL=https://39.96.211.22
+KABUDA_API_URL=https://czl88api.top
 KABUDA_API_KEY=<用户的 sk-... 密钥>
 ```
 
@@ -151,7 +151,7 @@ Kabuda Canvas 首次启动时默认开启 **无状态自愈 Streamable HTTP MCP*
 ## 7. 验收清单
 
 1. 确认服务成功启动并可访问（页面正常渲染、无 JS 报错）。
-2. 确认服务端已正确加载 `kabuda.config.json` 并可访问 `https://39.96.211.22/api/pricing`（52 款在线模型）。
+2. 确认服务端已正确加载 `kabuda.config.json` 并可访问 `https://czl88api.top/api/pricing`（52 款在线模型）。
 3. 确认本机 MCP 端点 `http://127.0.0.1:10588/mcp` 已就绪且已注册到 AI 客户端配置中。
 4. 向用户汇报：
    - 本地安装目录（`%USERPROFILE%\kabuda-canvas`）

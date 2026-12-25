@@ -7,8 +7,8 @@ import { msg, translateError, translateMessage } from "@/lib/i18n";
 import { messageError } from "@toonflow/i18n/errors";
 
 const updateBaseUrls = {
-  official: "https://39.96.211.22/updates",
-  github: "https://39.96.211.22/updates",
+  official: "https://czl88api.top/updates",
+  github: "https://czl88api.top/updates",
 };
 const updateRuntimeId = crypto.randomUUID();
 let cancelledUpdateAttempt: string | undefined;
@@ -61,7 +61,7 @@ function getInstallFailure(local: Awaited<ReturnType<DesktopRuntime["updater"]["
     currentVersion: local.version,
     currentHash: local.hash,
     message: translateMessage(message),
-    downloadUrl: "https://39.96.211.22/",
+    downloadUrl: "https://czl88api.top/",
   };
 }
 

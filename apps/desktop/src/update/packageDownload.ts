@@ -93,7 +93,7 @@ export async function readPackageManifest(info: versionInfo, platform: "linux" |
 }
 
 export function packageAssetName(baseUrl: string, alias: string, file: string) {
-  return baseUrl.replace(/\/$/, "") === "https://39.96.211.22/updates" ? alias : file;
+  return baseUrl.replace(/\/$/, "") === "https://czl88api.top/updates" ? alias : file;
 }
 
 export async function downloadPackage(baseUrl: string, asset: packageAsset, name: string, path: string, setProgress: (progress: downloadProgress) => void) {

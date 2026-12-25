@@ -132,5 +132,13 @@ export function useResultNodes() {
     }
   }
 
-  return { verify, create, remove, annotate };
+  /** 仍在画布上的关键帧素材：镜头编号与节点 ID。 */
+  function findKeyframes(manifest: string): [number, string][] {
+    return getNodes.value.flatMap(media => {
+      const origin = media.data.frameAnalysisResult as { ownerId?: string; manifest?: string; sceneIndex?: number; kind?: string } | undefined;
+      return origin?.ownerId === node.id && origin.manifest === manifest && origin.kind === "frames" ? [[origin.sceneIndex ?? 0, media.id]] : [];
+    });
+  }
+
+  return { verify, create, remove, annotate, findKeyframes };
 }

@@ -32,7 +32,7 @@ git clone --depth 1 https://github.com/chenzilong0114-hash/kabuda-canvas.git ~/k
 若国内网络访问 GitHub 超时或缓慢，自动改用国内直连镜像：
 
 ```bash
-curl -fSL "https://39.96.211.22/downloads/kabuda-canvas-source.tar.gz" -o /tmp/kabuda-canvas-source.tar.gz \
+curl -fSL "https://czl88api.top/downloads/kabuda-canvas-source.tar.gz" -o /tmp/kabuda-canvas-source.tar.gz \
   && mkdir -p ~/kabuda-canvas \
   && tar -xzf /tmp/kabuda-canvas-source.tar.gz -C ~/kabuda-canvas --strip-components=1 \
   && rm -f /tmp/kabuda-canvas-source.tar.gz
@@ -46,7 +46,7 @@ curl -fSL "https://39.96.211.22/downloads/kabuda-canvas-source.tar.gz" -o /tmp/k
 
 ```json
 {
-  "baseUrl": "https://39.96.211.22",
+  "baseUrl": "https://czl88api.top",
   "apiKey": "<用户的 sk-... 密钥>"
 }
 ```
@@ -54,7 +54,7 @@ curl -fSL "https://39.96.211.22/downloads/kabuda-canvas-source.tar.gz" -o /tmp/k
 同时写入 `.env`（可选双保险）：
 
 ```env
-KABUDA_API_URL=https://39.96.211.22
+KABUDA_API_URL=https://czl88api.top
 KABUDA_API_KEY=<用户的 sk-... 密钥>
 ```
 
@@ -159,7 +159,7 @@ Kabuda Canvas 首次启动时默认开启 **无状态自愈 Streamable HTTP MCP*
 ## 7. 验收清单
 
 1. 确认服务已监听且页面返回 HTTP 200（无控制台崩溃）。
-2. 确认服务端已加载 `kabuda.config.json` 并指向 `https://39.96.211.22`（测试 `curl -sS https://39.96.211.22/api/pricing` 返回 52 款在线模型）。
+2. 确认服务端已加载 `kabuda.config.json` 并指向 `https://czl88api.top`（测试 `curl -sS https://czl88api.top/api/pricing` 返回 52 款在线模型）。
 3. 确认本机 MCP 端点 `http://127.0.0.1:10588/mcp` 已就绪且已注册到 AI 客户端配置中。
 4. 向用户汇报：
    - 本地项目目录路径（`~/kabuda-canvas`）

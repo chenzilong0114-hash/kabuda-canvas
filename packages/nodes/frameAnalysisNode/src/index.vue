@@ -50,13 +50,15 @@
           <el-popover placement="top-end" :width="300" trigger="click">
             <template #reference><el-button :icon="IconAdjustmentsHorizontal" text size="small">检测设置</el-button></template>
             <div class="settingsFields nodrag nopan nowheel" @pointerdown.stop @dblclick.stop>
-              <label class="settingRow"><span>识别方式</span><el-select v-model="settings.method" :disabled="busy" aria-label="识别方式"><el-option value="adaptive" label="自动调整" /><el-option value="content" label="固定数值" /></el-select></label>
-              <label class="settingRow"><span>画面变化幅度</span><el-input-number v-model="settings.threshold" :min="0.1" :max="255" :step="settings.method === 'adaptive' ? 0.1 : 1" controlsPosition="right" :disabled="busy" aria-label="画面变化幅度" /></label>
-              <label class="settingRow"><span>最短镜头（秒）</span><el-input-number v-model="settings.minSceneSeconds" :min="0" :max="60" :step="0.1" controlsPosition="right" :disabled="busy" aria-label="最短镜头秒数" /></label>
-              <p class="settingHint">数值越小，越容易识别出镜头切换。</p>
+              <label class="settingRow"><span>识别方式</span><el-select v-model="settings.method" :disabled="busy" aria-label="识别方式"><el-option value="auto" label="自动识别" /><el-option value="adaptive" label="普通镜头切换" /><el-option value="beat" label="卡点快剪" /><el-option value="content" label="固定数值" /></el-select></label>
+              <label v-if="settings.method === 'adaptive' || settings.method === 'content'" class="settingRow"><span>画面变化幅度</span><el-input-number v-model="settings.threshold" :min="0.1" :max="255" :step="settings.method === 'adaptive' ? 0.1 : 1" controlsPosition="right" :disabled="busy" aria-label="画面变化幅度" /></label>
+              <label v-if="settings.method !== 'auto'" class="settingRow"><span>最短镜头（秒）</span><el-input-number v-model="settings.minSceneSeconds" :min="0" :max="60" :step="0.1" controlsPosition="right" :disabled="busy" aria-label="最短镜头秒数" /></label>
+              <p class="settingHint">{{ settings.method === 'auto' ? '自动区分普通视频和一拍一个姿势的卡点快剪。' : settings.method === 'beat' ? '同一布景里跳姿势也会拆开。' : '数值越小，越容易识别出镜头切换。' }}</p>
             </div>
           </el-popover>
         </div>
+        <remakePanel v-if="remake.progress.value" v-model:sound="remakeSettings.sound" :progress="remake.progress.value" :options="mediaOptions" :models="remakeSettings.models" :selected="mediaSelected" :recommended="recommendedMedia"
+          :running="remake.running.value" :failures="remake.failures.value" :disabled="busy" @selectModel="(stage, key) => remakeSettings.models[stage] = key" @loadModels="loadMediaModels" @generate="generateRemake" @stop="remake.stop()" @compose="composeRemake" />
         <template v-if="settings.aiEnabled">
           <promptInput v-model="focusModel" v-model:text="settings.focus" :references="[]" placeholder="填写分析重点，例如：镜头如何推动叙事、节奏如何变化…" />
           <div class="promptHint"><span>逐镜头观察，再归纳叙事、节奏与剪辑 · 模型需支持图片理解</span><span :class="{ overLimit: settings.focus.length > 2000 }">{{ settings.focus.length }}/2000</span></div>
@@ -68,7 +70,7 @@
             <template #label="{ label }"><modelLabel :label="label" :providerId="selectedModel?.providerId" :modelId="selectedModel?.modelId" /></template>
             <el-option-group v-for="provider in modelGroups" :key="provider.id" :label="provider.label">
               <el-option v-for="item in provider.models" :key="item.modelId" :value="getNodeModelKey(item)" :label="item.label">
-                <modelLabel :label="item.label" :providerId="item.providerId" :modelId="item.modelId" />
+                <span class="modelOption"><modelLabel :label="item.label" :providerId="item.providerId" :modelId="item.modelId" /><el-tag v-if="item.modelId === recommendedVision" size="small">推荐</el-tag></span>
               </el-option>
             </el-option-group>
           </modelSelect>
@@ -77,6 +79,8 @@
             <el-switch v-model="settings.aiEnabled" :disabled="busy" activeText="AI 辅助" aria-label="AI 辅助" />
             <el-button v-if="processing" :icon="IconPlayerStop" :disabled="cancelling" @click="cancel">{{ cancelling ? '正在取消' : '取消' }}</el-button>
             <template v-else>
+              <el-button v-if="canRemake" :icon="IconRepeat" :disabled="busy || !!remake.running.value" @click="remakeVisible = true">换成我的</el-button>
+              <el-button v-if="canRemake" :icon="IconPencil" :disabled="busy || !!remake.running.value" @click="openScript">改写脚本</el-button>
               <el-button v-if="settings.aiEnabled && lastResultMatches" :icon="IconSparkles" text :disabled="busy || !selectedModel || settings.focus.length > 2000" @click="runAi">{{ retryOverview ? '重试总结' : 'AI 分析' }}</el-button>
               <el-button class="sendButton" :icon="IconArrowUp" :disabled="busy || !source || !hasDimensions || (settings.aiEnabled && (!selectedModel || settings.focus.length > 2000))" @click="run">{{ lastResultMatches ? '重新分析' : '开始分析' }}</el-button>
             </template>
@@ -87,23 +91,35 @@
     </template>
   </nodeSkeleton>
   <analysisReport v-if="lastResultMatches && lastResult" v-model="reportVisible" :result="lastResult" />
+  <remakeDialog v-if="canRemake && lastResult" v-model="remakeVisible" :result="lastResult" :built="(remakeState?.shots ?? []).map(shot => shot.index)" :quote="quotePlan" @build="plan => buildRemake(plan).catch(error => { errorMessage = readError(error, '搭建复刻流程失败'); })" />
+  <scriptDialog v-if="lastResultMatches && lastResult" v-model="scriptVisible" v-model:product="scriptState.product" v-model:spokenText="scriptState.spokenText" v-model:script="scriptState.script" :result="lastResult"
+    :busy="processing" :transcribing="transcribing" :step="progressLabel" :error="scriptError" :models="models.map(item => ({ key: getNodeModelKey(item), label: item.label, recommended: item.modelId === recommendedVision }))" v-model:model="settings.aiModel" @write="writeScript()" @transcribe="transcribeSource" @clearSpoken="scriptState.spoken = undefined" @build="buildScript" />
 </template>
 
 <script setup lang="ts">
 import { computed, inject, nextTick, onScopeDispose, reactive, ref, shallowRef, watch } from "vue";
-import { IconMovie, IconPhoto, IconUpload, IconFolder, IconWaveSine, IconScissors, IconAdjustmentsHorizontal, IconSparkles, IconTransfer, IconMaximize, IconFileText, IconArrowUp, IconPlayerStop } from "@tabler/icons-vue";
-import { ElMessage, ElSelect, ElOption, ElOptionGroup, ElButton, ElCard, ElCheckbox, ElPopover, ElInputNumber, ElSwitch, ElProgress } from "element-plus";
+import { IconMovie, IconPhoto, IconUpload, IconFolder, IconWaveSine, IconScissors, IconAdjustmentsHorizontal, IconSparkles, IconTransfer, IconMaximize, IconFileText, IconArrowUp, IconPlayerStop, IconRepeat, IconPencil } from "@tabler/icons-vue";
+import { ElMessage, ElMessageBox, ElTag, ElSelect, ElOption, ElOptionGroup, ElButton, ElCard, ElCheckbox, ElPopover, ElInputNumber, ElSwitch, ElProgress } from "element-plus";
 import {
-  findNodeModel, getNodeModelKey, isNodeOutput, nodeSkeleton, useNode, useNodeInputs, useNodeModelSelection, uploadNodeFile,
-  type NodeHandle, type NodeMediaValue, type WorkspaceFiles, type NodeAiModel, type BrowserFfmpegFactory,
+  findNodeModel, getNodeModelIdentity, getNodeModelKey, isNodeOutput, nodeSkeleton, nodeTools, useNode, useNodeInputs, useNodeModelMemory, useNodeModelSelection, uploadNodeFile, z,
+  type NodeHandle, type NodeMediaModel, type NodeMediaPriceRequest, type NodeMediaValue, type WorkspaceFiles, type NodeAiModel,
 } from "@toonflow/nodes-scaffold/runtime";
-import { analyzeVideo, type AnalysisResult } from "./videoAnalysis";
+import { analyzeVideo, type AnalysisMethod, type AnalysisResult } from "./videoAnalysis";
 import { useResultNodes } from "./resultNodes";
 import { analyzeSceneDescriptions } from "./aiAnalysis";
 import analysisReport from "./analysisReport.vue";
+import remakeDialog from "./remakeDialog.vue";
+import remakePanel from "./remakePanel.vue";
+import scriptDialog from "./scriptDialog.vue";
+import { parseSubtitles, rewriteScript, scriptMarkdown, type RewrittenScript, type SpokenLine } from "./script";
+import { remakeSlots, stillSeconds, useRemake, type RemakePlan, type RemakeStage, type RemakeState } from "./remake";
 import videoPlayer from "@toonflow/node-video/videoPlayer";
 import promptInput from "@toonflow/node-shared/promptInput";
 import { groupNodeModels } from "@toonflow/node-shared/groupNodeModels";
+import { fittingDuration, fittingResolution } from "@toonflow/node-shared/modelFit";
+import { sumMediaPrices } from "@toonflow/node-shared/useMediaPrice";
+import { runMediaModelJob } from "@toonflow/node-shared/mediaModelJob";
+import { useNodeModel } from "@toonflow/nodes-scaffold/nodeModel";
 import modelLabel from "@toonflow/node-shared/modelLabel";
 import modelSelect from "@toonflow/node-shared/modelSelect";
 
@@ -116,7 +132,7 @@ defineOptions({
 });
 
 type AnalysisSettings = {
-  method: "adaptive" | "content";
+  method: AnalysisMethod;
   threshold: number;
   minSceneSeconds: number;
   frames: boolean;
@@ -127,17 +143,24 @@ type AnalysisSettings = {
   focus: string;
 };
 type PromptModel = NonNullable<InstanceType<typeof promptInput>["$props"]["modelValue"]>;
-type AnalysisState = AnalysisSettings & { source?: NodeMediaValue; lastResult?: AnalysisResult; resultSource?: string };
+type RemakeSettings = { models: Record<RemakeStage, string>; sound: boolean };
+type ScriptState = { product: string; spokenText: string; spoken?: SpokenLine[]; script?: RewrittenScript; manifest?: string };
+type AnalysisState = AnalysisSettings & { source?: NodeMediaValue; lastResult?: AnalysisResult; resultSource?: string; remake?: RemakeState; remakeSettings?: RemakeSettings; script?: ScriptState };
 
-const { id, node, nodeProps, ai, nodeEvent, files, ffmpeg: loadFfmpeg, updateNodeInternals } = useNode({ label: "逐帧拉片", onModelsChanged: () => void loadModels() });
+const { id, node, nodeProps, ai, nodeEvent, files, updateNodeInternals } = useNode({ label: "逐帧拉片", onModelsChanged: () => void loadModels() });
 const nodeData = node.data as typeof node.data & { frameAnalysis?: AnalysisState };
 const saved = nodeData.frameAnalysis;
+// 画面变化幅度与最短镜头只在手动选择识别方式时生效，切换方式时回到该方式的常用值。
+const methodDefaults: Record<AnalysisMethod, { threshold: number; minSceneSeconds: number }> = {
+  auto: { threshold: 3, minSceneSeconds: 0.6 }, adaptive: { threshold: 3, minSceneSeconds: 0.6 }, beat: { threshold: 3, minSceneSeconds: 0.25 }, content: { threshold: 27, minSceneSeconds: 0.6 },
+};
 const settings = reactive<AnalysisSettings>({
-  method: saved?.method === "content" ? "content" : "adaptive",
+  method: saved?.method && Object.hasOwn(methodDefaults, saved.method) ? saved.method : "auto",
   threshold: typeof saved?.threshold === "number" && saved.threshold > 0 && saved.threshold <= 255 ? saved.threshold : saved?.method === "content" ? 27 : 3,
   minSceneSeconds: typeof saved?.minSceneSeconds === "number" && saved.minSceneSeconds >= 0 && saved.minSceneSeconds <= 60 ? saved.minSceneSeconds : 0.6,
   frames: typeof saved?.frames === "boolean" ? saved.frames : true,
-  clips: typeof saved?.clips === "boolean" ? saved.clips : true,
+  // 切视频片段要重新压缩整条视频，占去大部分时间；复刻只需要关键帧，默认不切。
+  clips: typeof saved?.clips === "boolean" ? saved.clips : false,
   audio: typeof saved?.audio === "boolean" ? saved.audio : true,
   aiEnabled: typeof saved?.aiEnabled === "boolean" ? saved.aiEnabled : false,
   aiModel: typeof saved?.aiModel === "string" ? saved.aiModel : "",
@@ -184,16 +207,44 @@ const resultNodes = useResultNodes();
 const getCanvas = inject<(() => { id: string } | undefined) | undefined>("canvas", undefined);
 const getDirectory = inject<(() => string) | undefined>("workspaceDirectory", undefined);
 const batchHistory = inject<(action: () => Promise<void>) => Promise<void>>("batchCanvasHistory", action => action());
+const recommendedVision = "claude-sonnet-5";
+const recommendedMedia: Record<RemakeStage, string> = { image: "banana-2.1", video: "minimax-hailuo-h3" };
+const remakeState = shallowRef<RemakeState | undefined>(Array.isArray(saved?.remake?.shots) ? saved.remake : undefined);
+const remakeSettings = reactive<RemakeSettings>({
+  models: { image: saved?.remakeSettings?.models?.image ?? "", video: saved?.remakeSettings?.models?.video ?? "" }, sound: saved?.remakeSettings?.sound ?? true,
+});
+const remake = useRemake(() => remakeState.value, state => { remakeState.value = state; });
+const remakeVisible = ref(false);
+const scriptVisible = ref(false);
+const scriptError = ref("");
+const transcribing = ref(false);
+const scriptState = reactive<ScriptState>({
+  product: saved?.script?.product ?? "", spokenText: saved?.script?.spokenText ?? "", spoken: saved?.script?.spoken, script: saved?.script?.script, manifest: saved?.script?.manifest,
+});
+const localModels = useNodeModel();
+const openModelInstaller = inject<((id: string) => Promise<boolean> | undefined) | undefined>("openModelInstaller", undefined);
+const canRemake = computed(() => lastResultMatches.value && !processing.value && lastResult.value!.scenes.every(scene => !!scene.image));
+const mediaModels = shallowRef<NodeMediaModel[]>([]);
+const mediaOptions = computed(() => {
+  // 推荐的排在最前，仍由用户自己选；出视频只列能用一张图起步的模型。
+  const list = (stage: RemakeStage) => mediaModels.value.filter(model => model.type === stage && (stage === "image" || model.mode?.includes("singleImage")))
+    .sort((left, right) => Number(right.modelId === recommendedMedia[stage]) - Number(left.modelId === recommendedMedia[stage]));
+  return { image: list("image"), video: list("video") };
+});
+const mediaSelected = computed(() => ({ image: findNodeModel(mediaOptions.value.image, remakeSettings.models.image), video: findNodeModel(mediaOptions.value.video, remakeSettings.models.video) }));
+const modelMemory = { image: useNodeModelMemory("image"), video: useNodeModelMemory("video") };
 let controller: AbortController | undefined;
 let job: Promise<void> | undefined;
 let uploadJob: Promise<void> | undefined;
 let disposed = false;
 
 function persist() {
-  nodeData.frameAnalysis = { ...settings, source: uploadedSource.value, lastResult: lastResult.value, resultSource: resultSource.value };
+  nodeData.frameAnalysis = { ...settings, source: uploadedSource.value, lastResult: lastResult.value, resultSource: resultSource.value,
+    remake: remakeState.value, remakeSettings: { models: { ...remakeSettings.models }, sound: remakeSettings.sound }, script: { ...scriptState } };
 }
-watch([settings, uploadedSource, lastResult, resultSource], persist, { deep: true, flush: "sync", immediate: true });
-watch(() => settings.method, method => { settings.threshold = method === "adaptive" ? 3 : 27; });
+watch([settings, uploadedSource, lastResult, resultSource, remakeState, remakeSettings, scriptState], persist, { deep: true, flush: "sync", immediate: true });
+watch(() => settings.method, method => { Object.assign(settings, methodDefaults[method]); });
+watch(() => !!remakeState.value, active => { if (active) void loadMediaModels(); }, { immediate: true });
 watch(() => settings.aiEnabled, enabled => {
   if (!enabled) return;
   if (!settings.frames && !settings.clips) settings.frames = true;
@@ -212,6 +263,7 @@ onScopeDispose(() => { disposed = true; cancel(); preview?.pause(); });
 
 nodeEvent.on("canConnect", (connection, context) => inputs.getConnectionValues("in", connection, context).length <= 1);
 nodeEvent.on("save", reason => {
+  if (reason === "reload" && remake.running.value) throw new Error("正在批量生成，请等待完成或先停止再刷新节点");
   if (reason === "reload" && busy.value) throw new Error("正在分析镜头，请等待完成或取消后再刷新节点");
   if (uploading.value) throw new Error("视频上传中，请稍后切换画布或删除节点");
   if (player.value?.capturing) throw new Error("截图保存中，请稍后切换画布或删除节点");
@@ -236,9 +288,8 @@ async function loadModels() {
   try {
     const available = await ai.getModels();
     if (!disposed) {
-      models.value = available;
-      const first = modelGroups.value[0]?.models[0];
-      if (!settings.aiModel && first) settings.aiModel = getNodeModelKey(first);
+      // ACT: 模型由用户自己选，只标出推荐项；推荐的排在最前。
+      models.value = [...available].sort((left, right) => Number(right.modelId === recommendedVision) - Number(left.modelId === recommendedVision));
     }
   } catch (error) {
     if (!disposed) modelError.value = readError(error, "模型列表加载失败");
@@ -333,11 +384,11 @@ function runAi() {
   job = processAi();
 }
 
-async function enhanceResult(result: AnalysisResult, workspace: WorkspaceFiles, ffmpeg: BrowserFfmpegFactory, signal: AbortSignal, model: NodeAiModel, focus: string) {
+async function enhanceResult(result: AnalysisResult, workspace: WorkspaceFiles, signal: AbortSignal, model: NodeAiModel, focus: string) {
   const { directory: workspaceDirectory } = await workspace.list();
   signal.throwIfAborted();
   const annotated = await analyzeSceneDescriptions({
-    ai, model, ffmpeg, workspace, workspaceDirectory, source: source.value!.url, result, focus, signal,
+    ai, model, workspace, workspaceDirectory, source: source.value!.url, result, focus, signal,
     onProgress: (value, label) => {
       if (signal.aborted) return;
       progress.value = Math.max(0, Math.min(99, Math.round(value)));
@@ -371,8 +422,7 @@ async function processAi() {
   errorMessage.value = "";
   try {
     const workspace = files.getWorkspaceFiles();
-    const ffmpeg = await loadFfmpeg(current.signal);
-    await enhanceResult(result, workspace, ffmpeg, current.signal, model, focus);
+    await enhanceResult(result, workspace, current.signal, model, focus);
     progress.value = 100;
     if (lastResult.value?.ai?.overviewError) ElMessage.warning("镜头分析已保存，可重试全片总结");
     else ElMessage.success("AI 分析报告已生成");
@@ -421,16 +471,15 @@ async function processVideo() {
   try {
     resultNodes.verify(options);
     workspace = files.getWorkspaceFiles();
-    const ffmpeg = await loadFfmpeg(current.signal);
-    current.signal.throwIfAborted();
     for (const parent of ["assets", `assets/${id}`]) {
       await workspace.mkdir(parent).catch(error => { if (error?.response?.data?.data?.code !== "EEXIST") throw error; });
     }
     current.signal.throwIfAborted();
     await workspace.mkdir(directory);
     directoryCreated = true;
+    const { directory: workspaceDirectory } = await workspace.list();
     const result = await analyzeVideo({
-      ffmpeg, workspace, source: video.url, directory, ...options, signal: current.signal,
+      workspace, workspaceDirectory, source: video.url, directory, ...options, signal: current.signal,
       onProgress: (value, label) => {
         if (current.signal.aborted) return;
         progress.value = Math.max(0, Math.min(99, Math.round(value)));
@@ -460,7 +509,7 @@ async function processVideo() {
     if (options.aiEnabled && model) {
       progress.value = 0;
       progressLabel.value = "本地分镜已保存，开始 AI 分析";
-      await enhanceResult(result, workspace, ffmpeg, current.signal, model, options.focus);
+      await enhanceResult(result, workspace, current.signal, model, options.focus);
     }
     progress.value = 100;
     if (lastResult.value?.ai?.overviewError) ElMessage.warning("镜头分析已保存，可重试全片总结");
@@ -484,6 +533,310 @@ async function processVideo() {
     updateNodeInternals();
   }
 }
+
+async function loadMediaModels() {
+  try {
+    const available = await ai.getMediaModels();
+    if (disposed) return;
+    mediaModels.value = available;
+    for (const stage of ["image", "video"] as const) remakeSettings.models[stage] ||= findNodeModel(mediaOptions.value[stage], modelMemory[stage].get()) ? modelMemory[stage].get() : "";
+  } catch (error) {
+    if (!disposed) errorMessage.value = readError(error, "模型列表加载失败");
+  }
+}
+
+async function buildRemake(plan: RemakePlan) {
+  const result = lastResult.value;
+  if (!canRemake.value || !result) throw new Error("请先分析视频并保留关键帧");
+  if (remake.running.value) throw new Error("正在批量生成，请等待完成或先停止");
+  errorMessage.value = "";
+  const keyframes = new Map(resultNodes.findKeyframes(result.manifest));
+  let built: ReturnType<typeof remake.build> | undefined;
+  await batchHistory(async () => { built = remake.build(result, plan, keyframes); });
+  void loadMediaModels();
+  return built!;
+}
+
+/** 按一次报价乘以数量估算总价；时长不同的视频分别估价。取不到报价时返回空，由界面说明以实际扣费为准。 */
+async function quoteRemake(stage: RemakeStage, targets: { seconds: number }[], model: NodeMediaModel) {
+  const directory = readDirectory();
+  if (!model.supportsPrice || !directory || !targets.length) return;
+  const counts = new Map<number, number>();
+  for (const target of targets) {
+    const duration = stage === "video" ? fittingDuration(model, target.seconds) ?? 0 : 0;
+    counts.set(duration, (counts.get(duration) ?? 0) + 1);
+  }
+  const quotes = await Promise.all([...counts].map(async ([duration, count]) => {
+    const base = { ...getNodeModelIdentity(model), directory, prompt: "估价", outputDirectory: `assets/${id}/${stage}Quote${duration}` };
+    const request = (stage === "image" ? { ...base, mediaType: "image", size: model.imageSizes?.includes("2K") ? "2K" : model.imageSizes?.[0], ratio: model.imageRatios?.[0] }
+      : { ...base, mediaType: "video", duration, mode: "singleImage", resolution: fittingResolution(model, duration), ratio: model.durationResolutionMap?.[0]?.ratio?.[0], generateAudio: false }) as NodeMediaPriceRequest;
+    return { price: await ai.getMediaPrice(request), count };
+  })).catch(() => undefined);
+  return quotes && sumMediaPrices(quotes.flatMap(({ price, count }) => Array.from({ length: count }, () => price))) || undefined;
+}
+// 逐项相加会带出浮点尾数，展示到分。
+const priceText = (price?: string) => price?.replace(/\d+\.\d{3,}/, value => String(Number(Number(value).toFixed(2))));
+
+/** 搭建前比较两种做法的花费：按已选的模型算，还没选就按推荐模型算。 */
+async function quotePlan(shots: { seconds: number; video: boolean }[]) {
+  if (!mediaModels.value.length) await loadMediaModels();
+  const pick = (stage: RemakeStage) => mediaSelected.value[stage] ?? mediaOptions.value[stage].find(model => model.modelId === recommendedMedia[stage]);
+  const image = pick("image"), video = pick("video"), clips = shots.filter(shot => shot.video);
+  if (!image || (clips.length && !video)) return {};
+  const [images, videos] = await Promise.all([quoteRemake("image", shots, image), clips.length ? quoteRemake("video", clips, video!) : undefined]);
+  if (images?.totalAmount === undefined || (clips.length && videos?.totalAmount === undefined)) return {};
+  const total = Number((images.totalAmount + (videos?.totalAmount ?? 0)).toFixed(2));
+  return { total: images.price.replace(/\d[\d,]*(?:\.\d+)?/, String(total)), basis: `按 ${image.modelId}${video ? ` 和 ${video.modelId}` : ""} 各生成一次估算，重抽另计。这一步只搭流程，不花钱。` };
+}
+
+function openScript() {
+  // 换了视频或重新拆过镜头，旧脚本对不上。
+  if (scriptState.manifest !== lastResult.value?.manifest && scriptState.script?.shots.length !== lastResult.value?.scenes.length) scriptState.script = undefined;
+  scriptError.value = "";
+  scriptVisible.value = true;
+  if (!models.value.length) void loadModels();
+}
+
+/** 在节点的处理状态里跑一步，复用进度条、取消和防重入。 */
+async function runStep(label: string, step: (signal: AbortSignal, workspace: WorkspaceFiles, workspaceDirectory: string) => Promise<void>) {
+  if (busy.value || disposed) return;
+  const current = controller = new AbortController();
+  processing.value = true;
+  cancelling.value = false;
+  progress.value = 0;
+  progressLabel.value = label;
+  scriptError.value = "";
+  const task = (async () => {
+    try {
+      const workspace = files.getWorkspaceFiles(), { directory } = await workspace.list();
+      await step(current.signal, workspace, directory);
+    } catch (error) {
+      if (!current.signal.aborted) scriptError.value = readError(error, "处理失败");
+    } finally {
+      processing.value = false;
+      cancelling.value = false;
+      transcribing.value = false;
+      controller = undefined;
+    }
+  })();
+  job = task;
+  await task;
+}
+
+/** 用离线模型识别原片台词，带时间，能对到每个镜头。模型没装时打开安装窗口，也可以直接粘贴。 */
+async function transcribeSource() {
+  const audio = lastResult.value?.audio;
+  if (!audio || busy.value) return;
+  const whisper = (await localModels.list().catch(() => [])).find(item => item.id === "whisper");
+  if (!whisper?.canRun) {
+    scriptError.value = "需要先安装「离线语音转字幕」模型，装好再点一次；也可以直接把台词粘贴进来。";
+    void openModelInstaller?.("whisper");
+    return;
+  }
+  transcribing.value = true;
+  await runStep("识别台词", async (signal, workspace, directory) => {
+    const folder = `assets/${crypto.randomUUID()}`, output = `${folder}/subtitles.srt`;
+    await workspace.mkdir(folder);
+    try {
+      await runMediaModelJob("audio", { directory, source: audio, output, options: { operation: "transcribe", language: "auto" } }, signal, (completed, total) => { progress.value = Math.min(99, Math.round(completed / total * 100)); });
+      const lines = parseSubtitles(new TextDecoder().decode(await workspace.read(output)));
+      if (!lines.length) throw new Error("没有识别到台词，这条片子可能只有音乐");
+      scriptState.spoken = lines;
+      scriptState.spokenText = lines.map(line => line.text).join("\n");
+    } finally { await workspace.remove(folder, true).catch(() => {}); }
+  });
+}
+
+async function writeScript() {
+  const model = selectedModel.value;
+  if (!model || !lastResult.value) return;
+  await runStep("写脚本", async (signal, workspace, directory) => {
+    // 没做过逐镜头分析时先补上，脚本才知道每个镜头在拍什么。
+    if (!lastResult.value!.scenes.every(scene => scene.annotation)) await enhanceResult(lastResult.value!, workspace, signal, model, settings.focus);
+    progressLabel.value = "写脚本";
+    const result = lastResult.value!;
+    scriptState.script = await rewriteScript({ ai, model, workspaceDirectory: directory, result, product: scriptState.product, spoken: scriptState.spoken?.length ? scriptState.spoken : scriptState.spokenText, signal });
+    scriptState.manifest = result.manifest;
+  });
+}
+
+async function buildScript() {
+  const result = lastResult.value, script = scriptState.script;
+  if (!result || !script) return;
+  try {
+    await buildFromScript(script, ["person", "product", "scene"], result);
+    scriptVisible.value = false;
+    ElMessage.success("脚本和镜头流程已搭到画布");
+  } catch (error) { scriptError.value = readError(error, "搭建失败"); }
+}
+
+async function buildFromScript(script: RewrittenScript, replace: RemakePlan["replace"], result: AnalysisResult) {
+  const shots = script.shots.map(shot => ({ index: shot.index, video: true }));
+  const built = await buildRemake({ replace, shots, script: script.shots.map(shot => ({ ...shot })) });
+  remake.addScript(scriptMarkdown(script, result));
+  // 原片口播说的是别人的产品，合成时默认不带。
+  remakeSettings.sound = false;
+  return built;
+}
+
+function remakeTargets(stage: RemakeStage, only?: number[]) {
+  const model = mediaSelected.value[stage];
+  if (!model) throw new Error(stage === "image" ? "请先选择出图模型" : "请先选择出视频模型");
+  const targets = remake.pending(stage, only);
+  if (!targets.length) throw new Error(stage === "video" ? "没有可以出视频的镜头，请先出图" : "所选镜头都已经出图");
+  return { model, targets };
+}
+
+async function generateRemake(stage: RemakeStage, trial: boolean) {
+  errorMessage.value = "";
+  try {
+    const { model, targets: all } = remakeTargets(stage), targets = trial ? all.slice(0, 1) : all;
+    const price = priceText((await quoteRemake(stage, targets, model))?.price);
+    const unit = stage === "image" ? "张图片" : "条视频";
+    const accepted = await ElMessageBox.confirm(`用 ${model.label} 生成 ${targets.length} ${unit}。${price ? `预计 ${price}，以实际扣费为准。` : "暂时估不出价格，以实际扣费为准。"}`,
+      trial ? "先试一个" : "全部生成", { confirmButtonText: "开始生成", cancelButtonText: "取消" }).then(() => true, () => false);
+    if (!accepted || disposed) return;
+    modelMemory[stage].set(remakeSettings.models[stage]);
+    await startRemake(stage, targets, model);
+  } catch (error) {
+    if (!disposed) errorMessage.value = readError(error, "批量生成失败");
+  }
+}
+
+async function startRemake(stage: RemakeStage, targets: ReturnType<typeof remake.pending>, model: NodeMediaModel) {
+  const { width, height } = lastResult.value ?? { width: 9, height: 16 };
+  const summary = await remake.generate(stage, targets, model, { width, height });
+  if (disposed) return;
+  if (summary.failed) ElMessage.warning(`完成 ${summary.done} 个，失败 ${summary.failed} 个${summary.stopped ? "，已停止提交后面的镜头" : ""}`);
+  else ElMessage.success(`完成 ${summary.done} 个`);
+}
+
+async function composeRemake() {
+  if (busy.value || disposed) return;
+  const video = source.value, result = lastResult.value;
+  if (!video || !result || !lastResultMatches.value) return void (errorMessage.value = "原视频已更换，请重新分析后再合成");
+  const current = controller = new AbortController();
+  processing.value = true;
+  cancelling.value = false;
+  progress.value = 0;
+  progressLabel.value = "按原片节奏合成";
+  errorMessage.value = "";
+  const task = (async () => {
+    try {
+      const workspace = files.getWorkspaceFiles(), { directory: workspaceDirectory } = await workspace.list();
+      const composed = await remake.compose(result, { source: video.url, workspaceDirectory, workspace, sound: remakeSettings.sound, signal: current.signal,
+        onProgress: value => { progress.value = Math.max(0, Math.min(99, Math.round(value))); } });
+      if (composed.missing) ElMessage.warning(`已合成，有 ${composed.missing} 个镜头还没出图，沿用了前一个画面`);
+      else ElMessage.success("已按原片节奏合成");
+      return composed;
+    } catch (error) {
+      if (!current.signal.aborted) errorMessage.value = readError(error, "合成失败");
+    } finally {
+      processing.value = false;
+      cancelling.value = false;
+      controller = undefined;
+      await nextTick();
+      updateNodeInternals();
+    }
+  })();
+  job = task.then(() => {});
+  return task;
+}
+
+function getStatus() {
+  const result = lastResultMatches.value ? lastResult.value : undefined;
+  return {
+    state: processing.value ? "running" : errorMessage.value ? "failed" : result ? "succeeded" : "idle",
+    ...(processing.value ? { progress: progress.value, step: progressLabel.value } : {}), ...(errorMessage.value ? { error: errorMessage.value } : {}),
+    ...(result ? { beat: result.beat, scenes: result.scenes.map(scene => ({ index: scene.index, start: Number(scene.start.toFixed(3)), end: Number(scene.end.toFixed(3)), image: scene.image, ...scene.annotation })) } : {}),
+    ...(remakeState.value ? { remake: { ...remake.progress.value, generating: remake.running.value ?? null, failures: remake.failures.value, shots: remakeState.value.shots } } : {}),
+  };
+}
+
+nodeTools.register({
+  name: "analyze",
+  description: "逐帧拉片（本地免费，约几秒）：拆出每个镜头的关键帧和原音轨，生成素材节点。后台运行并立即返回，用 node:getStatus 查询。视频由输入连线提供。method：auto=自动识别（默认），adaptive=普通镜头切换，beat=卡点快剪（同一布景里跳姿势也拆开）",
+  parameters: z.strictObject({ method: z.enum(["auto", "adaptive", "beat"]).optional(), clips: z.boolean().optional().describe("同时切出每个镜头的视频片段，较慢，默认不切") }),
+  async execute({ method, clips }) {
+    if (busy.value || remake.running.value) throw new Error("节点正在处理，请稍后重试");
+    if (!source.value) throw new Error("请先连接视频");
+    settings.method = method ?? "auto";
+    await nextTick();
+    Object.assign(settings, { frames: true, audio: true, clips: clips ?? false, aiEnabled: false });
+    run();
+    return { started: true, next: "用 node:getStatus 轮询；state=succeeded 时 scenes 为镜头清单" };
+  },
+});
+
+nodeTools.register({
+  name: "getStatus",
+  description: "查询拉片与复刻状态：进度、错误、镜头清单，以及复刻的出图、出视频进度（remake.images / remake.videos）、待放图的入口 emptySlots 与失败原因",
+  parameters: z.strictObject({}),
+  execute: getStatus,
+});
+
+nodeTools.register({
+  name: "buildRemake",
+  description: "把拆好的镜头搭成“出图→出视频”流程，只搭节点不生成、不花钱。两种用法：① 拉帧复刻（不传 script）：照着原片每个镜头的构图和姿势，换成用户的人物、产品、场景，适合卡点、变装、画面取胜的片；"
+    + "② 套结构（传 script）：保留原片的卖货顺序和节奏，画面与动作按你为用户产品新写的脚本，适合口播、种草、痛点片，须覆盖所选全部镜头，不照抄原片台词，不编造用户没提供的功效、数据、价格。"
+    + "replace 会各生成一个空图片节点，用 node:setImage 放入用户的图。片里有几套穿搭或几款产品时分几次调用，每次用 shots 只选同一套的镜头。"
+    + `motion：all=每个镜头都出视频（默认，动作最自然）；saving=短于 ${stillSeconds} 秒的只出图、合成时加轻微缩放，更省钱。两种花费差别较大，先告诉用户再选`,
+  parameters: z.strictObject({
+    replace: z.array(z.enum(remakeSlots)).min(1),
+    shots: z.array(z.number().int().positive()).min(1).optional().describe("只搭这些镜头编号，默认全部"),
+    motion: z.enum(["all", "saving"]).optional(),
+    script: z.array(z.strictObject({ index: z.number().int().positive(), role: z.string().max(20).optional().describe("作用：钩子、痛点、演示、证明、卖点、行动等"),
+      picture: z.string().min(1).max(400), action: z.string().max(200).optional(), line: z.string().max(300).optional().describe("口播或字幕") })).min(1).optional(),
+  }),
+  async execute({ replace, shots, motion, script }) {
+    const result = lastResult.value;
+    if (!result) throw new Error("请先用 node:analyze 分析视频");
+    const scenes = result.scenes.filter(scene => !shots || shots.includes(scene.index));
+    const written = script?.map(shot => ({ role: "", action: "", line: "", ...shot }));
+    const { slots, shots: built } = await buildRemake({ replace, script: written, shots: scenes.map(scene => ({ index: scene.index, video: motion !== "saving" || scene.end - scene.start >= stillSeconds })) });
+    if (written) {
+      remake.addScript(scriptMarkdown({ formula: "", caption: "", shots: written }, result));
+      remakeSettings.sound = false;
+    }
+    return { slots, shots: built, next: "向 slots 中的图片节点放入用户的图，再用 node:generateRemake 出图" };
+  },
+});
+
+nodeTools.register({
+  name: "generateRemake",
+  description: "批量生成复刻镜头，会产生费用。先不带 confirmed 调用取得数量与预估价，把价格告诉用户并得到同意后，再带 confirmed: true 调用；模型须由用户选定。建议先用 only 试一个镜头。stage：image=出图，video=出视频（需先出图）。后台运行，用 node:getStatus 查询",
+  parameters: z.strictObject({
+    stage: z.enum(["image", "video"]), providerId: z.string().min(1), modelId: z.string().min(1),
+    only: z.array(z.number().int().positive()).min(1).optional(), confirmed: z.boolean().optional(),
+  }),
+  async execute({ stage, providerId, modelId, only, confirmed }) {
+    if (remake.running.value) throw new Error("正在批量生成，请等待完成");
+    await loadMediaModels();
+    const choice = findNodeModel(mediaOptions.value[stage], { providerId, modelId });
+    if (!choice) throw new Error(`没有这个可用模型，可选：${mediaOptions.value[stage].map(item => `${item.providerId}/${item.modelId}`).join("、")}`);
+    remakeSettings.models[stage] = getNodeModelKey(choice);
+    const { model, targets } = remakeTargets(stage, only);
+    const estimate = priceText((await quoteRemake(stage, targets, model))?.price) ?? "无法预估，以实际扣费为准";
+    const shots = targets.map(target => target.index);
+    if (!confirmed) return { started: false, shots, estimate, next: "把数量和预估价告诉用户，同意后带 confirmed: true 再次调用" };
+    errorMessage.value = "";
+    void startRemake(stage, targets, model).catch(error => { errorMessage.value = readError(error, "批量生成失败"); });
+    return { started: true, shots, estimate };
+  },
+});
+
+nodeTools.register({
+  name: "composeRemake",
+  description: "按原片每个镜头的起止时间合成复刻成片（本地免费），生成新的视频节点；有视频用视频，没有就用图片。sound 控制是否配上原片声音，原片音乐可能有版权，须提醒用户。后台运行，用 node:getStatus 查询",
+  parameters: z.strictObject({ sound: z.boolean().optional() }),
+  execute({ sound }) {
+    if (busy.value) throw new Error("节点正在处理，请稍后重试");
+    if (!remake.progress.value?.images.done) throw new Error("还没有任何镜头出图");
+    if (sound !== undefined) remakeSettings.sound = sound;
+    void composeRemake();
+    return { started: true };
+  },
+});
 </script>
 
 <style scoped lang="scss">
@@ -558,6 +911,7 @@ async function processVideo() {
     }
   }
 }
+.modelOption { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .settingsFields {
   display: grid; gap: 12px; padding: 4px;
   .settingRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px;

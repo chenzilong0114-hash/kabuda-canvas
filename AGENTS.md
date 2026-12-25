@@ -1,9 +1,9 @@
 # Kabuda Canvas · Built-in CLI & MCP Agent Rules
 
-This repository is **Kabuda Canvas（卡布达画布）**, a clean, ad-free multimodal canvas workbench powered by **Kabuda AI** (`https://39.96.211.22`, **52 live models** = 21 video + 8 image + 4 audio + 19 chat/reasoning, **RMB `¥` transparent billing**).
+This repository is **Kabuda Canvas（卡布达画布）**, a clean, ad-free multimodal canvas workbench powered by **Kabuda AI** (`https://czl88api.top`, **52 live models** = 21 video + 8 image + 4 audio + 19 chat/reasoning, **RMB `¥` transparent billing**).
 
 - **Primary GitHub repo**: `https://github.com/chenzilong0114-hash/kabuda-canvas`
-- **Domestic China mirrors**: `https://39.96.211.22/downloads/kabuda-canvas-source.tar.gz` (macOS) / `https://39.96.211.22/downloads/kabuda-canvas-source.zip` (Windows)
+- **Domestic China mirrors**: `https://czl88api.top/downloads/kabuda-canvas-source.tar.gz` (macOS) / `https://czl88api.top/downloads/kabuda-canvas-source.zip` (Windows)
 - **Full MCP Skill Manual**: `packages/mcp/skills/toonflow/SKILL.md`
 
 ---
@@ -62,12 +62,18 @@ This repository is **Kabuda Canvas（卡布达画布）**, a clean, ad-free mult
 
 ### 4.1 视频复刻 / 深度动作捕捉选型 (Video Remake / Depth Motion Capture)
 
-- **Local & free motion guides**: video node tool menu 「动作捕捉（视频复刻）」 or node function `node:runMotionCapture` (`tool: "motionDepth" | "motionLineArt" | "motionSilhouette"`, `subject: "person"` = person only / `"scene"` = full scene, `smoothing: "low"|"medium"|"high"` for motionDepth). Runs local ONNX (Depth Anything V2 / TEED / Robust Video Matting) in the background, strips the original face/clothes/background; poll `node:getMotionCaptureStatus` for the result video node. Missing local models open the installer for the user — retry after install. Feed the result as reference video to **`seedance-2.6-guanfang-anmiao`** / **`seedance-2.6-guanfang`** with prompt “严格参考 @视频1 的动作节奏与运镜，人物外观以 @图片1 为准”. Pure grayscale depth loses micro-expressions and hand detail — prefer cloud motion-capture models for real-person product close-ups.
+- **Decide first**: call `node:checkMotion` on the source (local, ~1s, free) for length and cut count, then pick one and tell the user the method and estimated price:
+  1. **Swap** (「换人换物」; under 30s, few cuts, same scene): `node:createSwap` on the video node, e.g. `{"replacements":[{"kind":"product","what":"手里的咖啡","imageNodeId":"…"}]}`. The source itself is the reference video; connections and prompt are written automatically, nothing is generated. A front/side/back sheet works best for people. The result keeps the source scene and composition — remind the user to check their right to use the source.
+  2. **Shot-by-shot remake** (「拉帧复刻」; dense beat cuts, or a new scene throughout): frame breakdown node `node:analyze` → `node:buildRemake` (`motion: "all"` or `"saving"`; one call per outfit with its own shots) → user fills the returned `slots` → `node:generateRemake` with `stage: "image"`, then `"video"`; the first call only returns count and estimate, repeat with `confirmed: true` after the user agrees → `node:composeRemake`.
+  3. **Rewrite the script** (talking, review, pain-point videos): write a new script per source shot and pass it as `script` to `node:buildRemake`. Use only selling points the user gave; never invent effects, numbers or reviews.
+  4. **Depth motion capture** (several people, group dance, complex movement, both people and scene change): follow the steps below.
+- **Local & free motion guides**: video node tool menu 「动作捕捉（视频复刻）」 or node function `node:runMotionCapture`. Steps: (1) `tool: "motionSegments"` splits a source with cuts or longer than 10s into 3–8s clips; capture and generate each clip separately. (2) `tool: "motionDepth"` with `subject: "guide"` (default: person + touching products + simplified scene); `"scene"` keeps the full original set, `"person"` leaves a pure black background and tends to look pasted on. `"motionLineArt"` / `"motionSilhouette"` are also available. Poll `node:getMotionCaptureStatus`; missing local models open the installer. (3) Connect guide video + person + product + empty scene images to a Seedance generation node that accepts reference videos. The node checks the guide and states what each reference is for; read `motionReference` from `node:getConfig`, fix roles with `node:setMotionRoles`. (4) Prompts describe look, materials and light only — never repeat the motion or mention gray/depth. (5) `node:generateVideo` refuses unsuitable guides before any cost; pass `ignoreMotionCheck: true` only when the user insists.
+- Depth guides carry the source clothing silhouette, and lose micro-expressions and hand detail — prefer cloud motion-capture models for real-person close-ups.
 - **Cloud motion capture**:
   - **`kling-motion-control-v3`**: 1 character image + 1 continuous 3–30s motion video, the character replicates motion & micro-expressions 1:1; `motion_quality` `std`/`pro`, `character_orientation` `video` (≤30s) / `image` (≤10s), `keep_original_sound` `yes`/`no`; from ~**`¥0.89/秒`**, billed by actual usage.
   - **`wan2.2-animate-mix`**: 1 person image + 1 single-person continuous-shot video; keeps original scene/lighting/camera and only swaps the person; `motion_quality` `wan-std`/`wan-pro`; from ~**`¥0.42/秒`**, billed by actual usage.
   - Reference video must be single-person, single continuous shot, ≥3s of effective motion — trim it with the canvas editing tools first otherwise.
-- **Agent auto-selection**: keep original scene, swap the lead → `wan2.2-animate-mix`; borrow motion + micro-expressions into a new scene/character → `kling-motion-control-v3`; heavy restyle / multi-product multi-reference → local `motionDepth`/`motionLineArt` + `seedance-2.6-guanfang`(`-anmiao`).
+- **Choosing a model** (quote first, the user decides): keep original scene, swap only the lead → `createSwap` + `wan2.2-animate-mix`; swap products or several things → `createSwap` + a model that takes several images plus a reference video; borrow motion + micro-expressions into a new scene/character → `kling-motion-control-v3`; dense beat cuts → shot-by-shot remake; heavy restyle / multi-product multi-reference → local `motionDepth` (`guide`) + `seedance-2.6-guanfang`(`-anmiao`).
 
 ---
 

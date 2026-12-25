@@ -15,7 +15,8 @@ import * as localModels from "@/utils/localModel";
 import * as localModelInference from "@/utils/localModel/inference";
 import { processWorkspaceAudio } from "@/utils/localModel/audio/separation";
 import { processWorkspaceImage } from "@/utils/localModel/image/upscale";
-import { previewSubtitleFrame, processWorkspaceVideo } from "@/utils/localModel/video/processing";
+import { breakdownWorkspaceVideo } from "@/utils/localModel/video/breakdown";
+import { checkWorkspaceMotion, previewSubtitleFrame, processWorkspaceVideo } from "@/utils/localModel/video/processing";
 import * as pluginInstall from "@/utils/plugins/install";
 import * as pluginDevelopment from "@/utils/plugins/development";
 import conf, { cleanNodeMenuSettings, removeLegacySettings } from "@/utils/conf";
@@ -64,6 +65,8 @@ export default {
   processWorkspaceAudio,
   processWorkspaceImage,
   processWorkspaceVideo,
+  checkWorkspaceMotion,
+  breakdownWorkspaceVideo,
   previewSubtitleFrame,
   pluginInstall,
   pluginDevelopment,

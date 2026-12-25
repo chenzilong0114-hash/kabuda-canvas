@@ -1,7 +1,7 @@
 import { getKabudaGatewayOrigin } from "./kabudaBootstrap";
 import type { ModelData } from "./types";
 
-export const KABUDA_CATALOG_VERSION = "2.13.0";
+export const KABUDA_CATALOG_VERSION = "2.13.1";
 export const kabudaGatewayOrigin = getKabudaGatewayOrigin();
 export const kabudaStudioUrl = `${kabudaGatewayOrigin}/`;
 export const kabudaRechargeShopUrl = "https://wzyp.cn/shop/VU18KPD5";
@@ -1378,10 +1378,11 @@ export default {
       body: JSON.stringify(payload),
       signal: this.signal,
     });
-    const json = await res.json();
+    // 网关超时会返回网页而不是 JSON，直接解析只会得到看不懂的 “Unrecognized token '<'”。
+    const json = await res.json().catch(() => undefined);
     const taskId = json?.id || json?.task_id || json?.data?.id || json?.data?.task_id;
     if (!res.ok || !taskId) {
-      throw new Error(this.tool.errorMessage(json) || \`视频任务提交失败 (HTTP \${res.status})\`);
+      throw new Error((json && this.tool.errorMessage(json)) || \`视频任务提交失败：网关返回 HTTP \${res.status}，请先在消费账单核对是否已扣费，再重新生成\`);
     }
     await this.saveTaskData?.({ taskId: String(taskId), mediaType: "video" });
     return await this.resumeTask({ taskId: String(taskId), mediaType: "video" });
@@ -1418,10 +1419,11 @@ export default {
       body: JSON.stringify(payload),
       signal: this.signal,
     });
-    const json = await res.json();
+    // 网关超时会返回网页而不是 JSON，直接解析只会得到看不懂的 “Unrecognized token '<'”。
+    const json = await res.json().catch(() => undefined);
     const taskId = json?.id || json?.task_id || json?.data?.id || json?.data?.task_id;
     if (!res.ok || !taskId) {
-      throw new Error(this.tool.errorMessage(json) || \`音频任务提交失败 (HTTP \${res.status})\`);
+      throw new Error((json && this.tool.errorMessage(json)) || \`音频任务提交失败：网关返回 HTTP \${res.status}，请先在消费账单核对是否已扣费，再重新生成\`);
     }
     await this.saveTaskData?.({ taskId: String(taskId), mediaType: "audio" });
     return await this.resumeTask({ taskId: String(taskId), mediaType: "audio" });
@@ -1434,13 +1436,23 @@ export default {
     const expectAudio = data?.mediaType === "audio";
     if (!taskId) throw new Error("缺少任务 ID");
 
+    let misses = 0;
     for (let i = 0; i < 360; i++) {
       if (this.signal?.aborted) throw new Error("任务已取消");
-      const res = await this.tool.fetch(\`\${base}/v1/videos/\${encodeURIComponent(taskId)}\`, {
-        headers: { Authorization: \`Bearer \${key}\` },
-        signal: this.signal,
-      });
-      const json = await res.json();
+      let json;
+      try {
+        const res = await this.tool.fetch(\`\${base}/v1/videos/\${encodeURIComponent(taskId)}\`, {
+          headers: { Authorization: \`Bearer \${key}\` },
+          signal: this.signal,
+        });
+        json = await res.json();
+        misses = 0;
+      } catch (error) {
+        // 网关重启或繁忙时会短暂返回错误页或断开连接；任务仍在执行，继续查询，避免已扣费却拿不到结果。
+        if (this.signal?.aborted || ++misses >= 15) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 4000));
+        continue;
+      }
       const st = String(json?.status || "").toLowerCase();
       if (st === "completed" || st === "succeeded" || st === "success") {
         const isAudio = expectAudio || String(json?.object || "").toLowerCase() === "audio";

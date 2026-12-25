@@ -11,7 +11,7 @@ const maxFileCount = 50000;
 const target = process.platform === "win32" ? "Windows" : process.platform === "darwin" ? "Macos" : process.platform === "linux" ? "Linux" : undefined;
 const architecture = process.arch === "x64" ? "X64" : process.arch === "arm64" ? "Arm64" : undefined;
 const archiveName = `sdk${target}${architecture}.tar.zst`;
-const releaseUrl = `https://39.96.211.22/downloads/pluginDeveloper${version}/`;
+const releaseUrl = `https://czl88api.top/downloads/pluginDeveloper${version}/`;
 const toolDirectory = dirname(fileURLToPath(import.meta.url));
 const resourcesDirectory = import.meta.url.endsWith(".ts") ? resolve(toolDirectory, "../build/cache")
   : join(toolDirectory, "pluginResources");

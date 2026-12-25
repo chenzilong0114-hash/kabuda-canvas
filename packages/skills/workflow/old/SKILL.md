@@ -5,7 +5,7 @@ metadata:
   version: "2.7.0"
   displayName: 视频制作工作流
   author: Kabuda AI
-  github: https://39.96.211.22
+  github: https://czl88api.top
 ---
 
 # Toonflow 画布制作工作流

@@ -86,7 +86,7 @@ async function handleCommand(command: string) {
   if (command === "account") emit("openAccount");
   if (command === "deviceLink") emit("openDeviceLink");
   if (command === "shop") window.open("https://wzyp.cn/shop/VU18KPD5", "_blank", "noopener,noreferrer");
-  if (command === "studio") window.open("https://39.96.211.22/", "_blank", "noopener,noreferrer");
+  if (command === "studio") window.open("https://czl88api.top/", "_blank", "noopener,noreferrer");
   if (command !== "logout" || loggingOut.value) return;
   loggingOut.value = true;
   try {

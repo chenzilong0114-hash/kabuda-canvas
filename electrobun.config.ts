@@ -42,7 +42,7 @@ export default {
   app: {
     name: "Kabuda Canvas",
     identifier: "com.kabuda.canvas",
-    version: process.env.appVersion ?? "2.13.0",
+    version: process.env.appVersion ?? "2.13.1",
     urlSchemes: ["kabuda-canvas"],
   },
   build: {
@@ -106,7 +106,7 @@ export default {
     },
   },
   release: {
-    baseUrl: "https://39.96.211.22/updates",
+    baseUrl: "https://czl88api.top/updates",
     generatePatch: process.env.generateUpdatePatch === "1",
   },
   ...(process.platform === "darwin" ? {

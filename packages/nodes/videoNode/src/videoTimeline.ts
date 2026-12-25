@@ -62,19 +62,9 @@ async function concatenate(job: VideoJob, intro: boolean) {
   return job.mp4(cmd, graph, sound ? "[a]" : "");
 }
 
-async function splitClips(job: VideoJob) {
+export async function cutClips(job: VideoJob, ranges: { start: number; length: number; label: string }[]) {
+  const clips = ranges.map(range => ({ ...range, mimeType: "video/mp4" }));
   const results: MediaToolResult[] = [];
-  const equalParts = job.s("splitMode") === "count";
-  const seconds = equalParts ? job.duration / job.n("parts") : job.n("seconds");
-  const count = equalParts ? job.n("parts") : Math.ceil(job.duration / seconds);
-  const frameCount = Number(job.video?.nb_frames);
-  if (Number.isFinite(frameCount) && frameCount > 0 && count > frameCount) throw new Error("片段数量超过源视频帧数，请减少段数或增加每段时长");
-  const clips = [];
-  for (let i = 0; i < count; i++) {
-    const start = i * seconds, end = Math.min(job.duration, (i + 1) * seconds);
-    if (end - start <= 0.001) continue;
-    clips.push({ start, length: end - start, mimeType: "video/mp4", label: `片段 ${i + 1}（${start.toFixed(2)}–${end.toFixed(2)} 秒）` });
-  }
   job.reportOutputs?.(clips);
   for (const [i, clip] of clips.entries()) {
     const name = `clip${String(i + 1).padStart(3, "0")}.mp4`;
@@ -87,6 +77,21 @@ async function splitClips(job: VideoJob) {
     results.push({ ...result, label: clip.label });
   }
   return results;
+}
+
+async function splitClips(job: VideoJob) {
+  const equalParts = job.s("splitMode") === "count";
+  const seconds = equalParts ? job.duration / job.n("parts") : job.n("seconds");
+  const count = equalParts ? job.n("parts") : Math.ceil(job.duration / seconds);
+  const frameCount = Number(job.video?.nb_frames);
+  if (Number.isFinite(frameCount) && frameCount > 0 && count > frameCount) throw new Error("片段数量超过源视频帧数，请减少段数或增加每段时长");
+  const clips = [];
+  for (let i = 0; i < count; i++) {
+    const start = i * seconds, end = Math.min(job.duration, (i + 1) * seconds);
+    if (end - start <= 0.001) continue;
+    clips.push({ start, length: end - start, label: `片段 ${i + 1}（${start.toFixed(2)}–${end.toFixed(2)} 秒）` });
+  }
+  return cutClips(job, clips);
 }
 
 export async function runTimeline(id: string, job: VideoJob) {

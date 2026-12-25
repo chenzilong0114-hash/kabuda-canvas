@@ -18,7 +18,7 @@ export type KabudaLocalConfig = {
 };
 
 const sessionPrefix = "kb1.";
-const defaultGatewayOrigin = "https://39.96.211.22";
+const defaultGatewayOrigin = "https://czl88api.top";
 
 export function normalizeGatewayOrigin(raw?: string | null): string {
   const value = typeof raw === "string" ? raw.trim() : "";

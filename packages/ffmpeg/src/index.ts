@@ -38,11 +38,16 @@ function executableName(name: string) {
   return process.platform === "win32" ? `${name}.exe` : name;
 }
 
+// 从访达启动的 macOS 应用只有系统默认 PATH，补查 Homebrew 与 MacPorts 的安装目录，避免已安装的 FFmpeg 被判为未安装。
+function findSystemTool(name: string) {
+  return Bun.which(name) ?? (process.platform === "darwin" ? Bun.which(name, { PATH: "/opt/homebrew/bin:/usr/local/bin:/opt/local/bin" }) : null);
+}
+
 export async function getToolStatus(directory: string, mode: FfmpegMode, formatError = (error: unknown) => error instanceof Error ? error.message : String(error)) {
   const entries = await Promise.all(toolNames.map(async (name) => {
     const downloaded = join(directory, executableName(name));
     const hasDownload = mode !== "system" && await file(downloaded).exists();
-    const path = hasDownload ? downloaded : mode === "download" ? null : Bun.which(executableName(name));
+    const path = hasDownload ? downloaded : mode === "download" ? null : findSystemTool(executableName(name));
     const origin = path ? hasDownload ? "download" as const : "system" as const : null;
     try {
       return [name, { path, origin, version: path ? await readVersionInWorker(path, name) : null, error: path ? null : "未找到可用程序" }] as const;

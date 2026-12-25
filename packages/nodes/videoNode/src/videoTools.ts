@@ -3,7 +3,7 @@ import { pictureTools, runPicture } from "./videoPicture";
 import { soundTools, runSound } from "./videoSound";
 import { runTimeline, timelineTools } from "./videoTimeline";
 import { prepareJob, type VideoRunner } from "./videoToolJob";
-import { modelVideoTools, runVideoModel } from "./videoInterpolation";
+import { modelVideoTools, runMotionSegments, runVideoModel } from "./videoInterpolation";
 import { productionVideoTools, runProductionTool } from "./videoProductionTools";
 
 const videoSoundTools = soundTools.filter(tool => !tool.sourceMimeTypes || tool.sourceMimeTypes.includes("video/*"));
@@ -23,6 +23,7 @@ export const videoTools: MediaTool[] = [...sections.flatMap(([tools]) => tools),
 
 export async function runVideoTool(toolId: string, context: MediaToolContext): Promise<MediaToolResult[]> {
   const modelTool = modelVideoTools.find(tool => tool.id === toolId);
+  if (modelTool?.id === "motionSegments") return runMotionSegments(await prepareJob(modelTool, context), context.directory);
   if (modelTool) return runVideoModel(modelTool, context);
   for (const [tools, run] of sections) {
     const tool = tools.find(tool => tool.id === toolId);

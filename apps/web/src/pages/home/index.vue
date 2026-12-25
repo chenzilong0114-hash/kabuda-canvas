@@ -26,7 +26,7 @@
           <icon-credit-card :size="18" aria-hidden="true" />
           <span class="sidebarText">购买积分卡</span>
         </a>
-        <a class="sidebarItem" href="https://39.96.211.22/" target="_blank" rel="noopener noreferrer" aria-label="Kabuda AI 算力控制台" title="Kabuda AI 算力控制台">
+        <a class="sidebarItem" href="https://czl88api.top/" target="_blank" rel="noopener noreferrer" aria-label="Kabuda AI 算力控制台" title="Kabuda AI 算力控制台">
           <icon-sparkles :size="18" aria-hidden="true" />
           <span class="sidebarText">Kabuda 控制台</span>
         </a>

@@ -171,11 +171,11 @@
     </el-card>
 
     <el-card class="infoCard studioCard" shadow="never">
-      <a class="studioLink" href="https://39.96.211.22/" target="_blank" rel="noopener noreferrer" aria-label="打开 Kabuda AI 算力控制台">
+      <a class="studioLink" href="https://czl88api.top/" target="_blank" rel="noopener noreferrer" aria-label="打开 Kabuda AI 算力控制台">
         <icon-sparkles class="studioIcon" :size="22" aria-hidden="true" />
         <div class="studioInfo">
           <span class="studioTitle">Kabuda AI 官方多模态算力枢纽</span>
-          <span class="studioDesc">https://39.96.211.22 · 21 款视频（含 Seedance 2.6 / 2.6 Flash）+ 8 款生图 + 4 款音频音乐 + 19 款多模态推理（共 52 款 · 人民币实结 · DeepSeek V4 全系官方 5 折）</span>
+          <span class="studioDesc">https://czl88api.top · 21 款视频（含 Seedance 2.6 / 2.6 Flash）+ 8 款生图 + 4 款音频音乐 + 19 款多模态推理（共 52 款 · 人民币实结 · DeepSeek V4 全系官方 5 折）</span>
         </div>
         <icon-external-link class="externalIcon" :size="16" aria-hidden="true" />
       </a>
@@ -203,7 +203,7 @@
         <el-tag size="small" type="success" effect="plain">已关闭一切社区遥测上报</el-tag>
       </div>
       <p class="featureSummary">
-        所有画布工程、原始参考图与精修资产均安全存储于本机工作区目录；仅在发起 AI 生成、更新探测与一致性检查时加密连接您的专属 Kabuda AI 网关 (https://39.96.211.22)。
+        所有画布工程、原始参考图与精修资产均安全存储于本机工作区目录；仅在发起 AI 生成、更新探测与一致性检查时加密连接您的专属 Kabuda AI 网关 (https://czl88api.top)。
       </p>
     </el-card>
 
@@ -252,7 +252,7 @@ import {
 } from "@/stores/desktopUpdate";
 
 const DEFAULT_UPGRADE_PROMPT =
-  "请帮我把本机 Kabuda Canvas 升级到最新版本：先从 https://github.com/chenzilong0114-hash/kabuda-canvas（或国内镜像 https://39.96.211.22/downloads/kabuda-canvas-source.tar.gz）拉取最新源码，保留现有 data/ 目录、登录态与 MCP Token，重新构建并重启 Kabuda Canvas，完成后验证 MCP 10588 端口和最新模型列表。";
+  "请帮我把本机 Kabuda Canvas 升级到最新版本：先从 https://github.com/chenzilong0114-hash/kabuda-canvas（或国内镜像 https://czl88api.top/downloads/kabuda-canvas-source.tar.gz）拉取最新源码，保留现有 data/ 目录、登录态与 MCP Token，重新构建并重启 Kabuda Canvas，完成后验证 MCP 10588 端口和最新模型列表。";
 
 const clientBuild = ref<{ version: string; channel: string }>();
 const savingAutoCheck = ref(false);

@@ -28,7 +28,7 @@
           </template>
           <div class="helpMenu">
             <el-button text :icon="IconBook" @click="openGuide">一致性制图指南</el-button>
-            <el-button tag="a" text :icon="IconExternalLink" href="https://39.96.211.22/" target="_blank" rel="noopener noreferrer" @click="helpVisible = false">
+            <el-button tag="a" text :icon="IconExternalLink" href="https://czl88api.top/" target="_blank" rel="noopener noreferrer" @click="helpVisible = false">
               Kabuda AI 控制台
             </el-button>
           </div>
