@@ -162,8 +162,12 @@ metadata:
 - 超时、取消或保存失败不等于操作已回滚。上下文仍有效时先读取最新画布状态，确认是否已创建节点、连线或画布，再决定是否重试，避免重复创建或重复触发生成。
 - 工具会等待需要保存的操作完成保存；不要另外直接写画布 JSON。当前工具不提供删除画布、任意写入节点数据或任意设置视口参数的通用接口。
 
-## Kabuda AI 精选模型分工（1 积分 = 1 毛钱）
+## Kabuda AI 精选模型分工（人民币明码实结 · 失败自动退费）
 
-- **旗舰生图（8 款）**：角色三视图与多场景锁脸首选 `banana-3`（8K，2.7 积分/张）或 `banana-pro`（4K 商业摄影，2.3 积分/张）；4K 多图改图与商品精修首选 `gpt-image-2.6-sunburst-特价`（0.9 积分/张）；中英文排版海报与透明底立绘首选 `tt-image-2.6`（0.65 积分/张）；中文国风海报可选 `doubao-seedream-5-5-261028`（3.3 积分/张）。
-- **全明星在线视频（14 款）**：高性价比按秒抽卡首选 `minimax-hailuo-h3`（1.0 积分/秒）或 `gk-video-3.5`（首帧图生 1.5 积分/秒）；首尾帧与中文多镜头衔接首选 `wan3.0`（3.0 积分/秒起）或 `pixverse-v6-shouweizhen`（3.7 积分/秒）；漫剧角色高一致首选 `viduq4-preview`（4.2 积分/秒）；4K/多模态全能成片首选 `jimeng-seedance-2.5`、`jimeng-seedance-2.5-flash` 或 `kling-v4-flash`；10 秒有声一口价可选 `omni_flash-10s`（14 积分/次）。
-- **一致性检查与御三家推理（18 款）**：「一致性检查」节点（`remote-consistencyCheckNode`）默认视觉裁判首选 `gem-4-hydrogen`（快检用 `gem-3.8-flash`，终极总审用 `gem-4-carbon` 或 `gpt-6.3-astra`）；提示词与分镜策划首选 `claude-sonnet-5`、`claude-opus-5-5`、`gpt-6.2-sol`。
+- **旗舰生图（8 款）**：角色三视图与多场景锁脸首选 `banana-3`（8K，¥0.27/张，支持透明底）或 `banana-pro`（4K 商业摄影，¥0.23/张）；4K 多图改图与商品精修首选 `gpt-image-2.6-sunburst-特价`（¥0.09/张 4K 同价）；中英文排版海报、透明底立绘、SVG/GIF 首选 `tt-image-2.6`（¥0.065/张）；中文国风海报可选 `doubao-seedream-5-5-261028`（¥0.33/张）。
+- **全明星在线视频（26 款 · 支持云端热更新）**：
+  - 高性价比长镜与参考视频首选 `muse-video`（5–60s，30图10视10音，¥0.12/秒）、`muse-video-v2`（5–60s，20图5视5音，¥0.12/秒）或 `minimax-hailuo-h3`（3–15s，12档 480P–2K，¥0.10–0.16/秒）；
+  - 万相 45s 长镜选 `happywan-video`（Prime，50图10视10音，480P ¥0.40 / 720P ¥0.60 / 1080P ¥1.20 每秒）或 `happywan-new`（轻量，50图10音，480P ¥0.30 / 720P ¥0.50 / 1080P ¥0.90 每秒）；
+  - 即梦 2.6 双策略：`jimeng-seedance-2.6-pro`（720P ¥9 / 1080P ¥12 一口价，30图10视10音）、`jimeng-seedance-2.6`（¥0.80/秒，30图10音）、`jimeng-seedance-2.6-flash`（480P ¥3 含5视 / 720P ¥6.6 一口价）、`jimeng-seedance-2.6-flash-s`（480P ¥0.20 含5视 / 720P ¥0.30 按秒）；官方 4K/编辑/延长选 `seedance-2.6-guanfang-anmiao` / `seedance-2.6-guanfang`；
+  - 动作复刻与换人选 `kling-motion-control-v3`（¥0.89/秒起）与 `wan2.2-animate-mix`（¥0.42/秒起）；漫剧高一致选 `viduq4-preview`（¥0.42/秒）；去水印去字幕选 `video-erase`（¥0.03–0.10/秒）。
+- **一致性检查与御三家推理（19 款）**：「一致性检查」节点（`remote-consistencyCheckNode`）默认视觉裁判首选 `gem-4-hydrogen`（快检用 `gem-3.8-flash`，终极总审用 `gem-4-carbon` 或 `gpt-6.3-astra`）；提示词与分镜策划首选 `claude-sonnet-5`、`claude-opus-5-5`、`gpt-6.2-sol`、`deepseek-v4.1-flash`（¥1/¥4 每百万 tokens，官方 5 折·24h 通价）。

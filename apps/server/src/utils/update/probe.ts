@@ -1,7 +1,13 @@
 import type { Express, Request } from "express";
 import conf from "@/utils/conf";
 import { getRuntimePlatform } from "@/lib/platform";
-import { KABUDA_CATALOG_VERSION, getKabudaLocalModelIds, kabudaStudioUrl } from "@/utils/channel/kabudaCatalog";
+import {
+  KABUDA_CATALOG_VERSION,
+  getActiveKabudaCatalogVersion,
+  getKabudaLocalModelIds,
+  hotRefreshInstalledKabudaAccountProvider,
+  kabudaStudioUrl,
+} from "@/utils/channel/kabudaCatalog";
 import { getKabudaGatewayOrigin } from "@/utils/channel/kabudaBootstrap";
 import { checkDesktopUpdate, isValidUpdateUrl } from "@/utils/desktop";
 import type { DesktopRuntime } from "@/types/desktop";
@@ -206,7 +212,7 @@ function buildIdleSnapshot(version: string, runtimeMode: "desktop" | "dev" | "we
     downloads: defaultDownloads(),
     agentUpgradePrompt: DEFAULT_AGENT_UPGRADE_PROMPT,
     catalogUpdateAvailable: false,
-    localCatalogVersion: KABUDA_CATALOG_VERSION,
+    localCatalogVersion: getActiveKabudaCatalogVersion(),
     localModelCount: localIds.length,
     remoteModelCount: null,
     remoteCatalogVersion: "",
@@ -495,8 +501,12 @@ export async function checkForUpdates(options?: { force?: boolean; req?: Request
   if (inFlightProbe) return inFlightProbe;
 
   const task = (async (): Promise<SystemUpdateSnapshot> => {
+    // 热更新云端模型目录并自动刷新已登录账号的本地供应商文件（无需重装应用）
+    await hotRefreshInstalledKabudaAccountProvider({ force: Boolean(options?.force) }).catch(() => {});
+
     const localIds = getKabudaLocalModelIds();
     const localSet = new Set(localIds);
+    const activeCatalogVersion = getActiveKabudaCatalogVersion();
 
     // Best-effort reconcile with native desktop updater when running in packaged .app
     if (options?.force && options.req && boundApp?.locals?.desktop?.updater) {
@@ -550,7 +560,7 @@ export async function checkForUpdates(options?: { force?: boolean; req?: Request
         downloads: defaultDownloads(),
         agentUpgradePrompt: DEFAULT_AGENT_UPGRADE_PROMPT,
         catalogUpdateAvailable: false,
-        localCatalogVersion: KABUDA_CATALOG_VERSION,
+        localCatalogVersion: activeCatalogVersion,
         localModelCount: localIds.length,
         remoteModelCount: null,
         remoteCatalogVersion: "",
@@ -584,7 +594,7 @@ export async function checkForUpdates(options?: { force?: boolean; req?: Request
 
     const updateAvailable = compareSemver(parsed.version, identity.version) > 0;
     const catalogVersionNewer = Boolean(parsed.catalogVersion)
-      && compareSemver(parsed.catalogVersion, KABUDA_CATALOG_VERSION) > 0;
+      && compareSemver(parsed.catalogVersion, activeCatalogVersion) > 0;
     const catalogUpdateAvailable = newModels.length > 0
       || (remoteModelCount !== null && remoteModelCount > localIds.length)
       || catalogVersionNewer;
@@ -605,7 +615,7 @@ export async function checkForUpdates(options?: { force?: boolean; req?: Request
       downloads: parsed.downloads,
       agentUpgradePrompt: parsed.agentUpgradePrompt,
       catalogUpdateAvailable,
-      localCatalogVersion: KABUDA_CATALOG_VERSION,
+      localCatalogVersion: activeCatalogVersion,
       localModelCount: localIds.length,
       remoteModelCount,
       remoteCatalogVersion: parsed.catalogVersion,

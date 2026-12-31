@@ -325,7 +325,7 @@ async function performLogin(userName: string, password: string) {
     const saved = await saveSettings(() => request.signal.aborted ? undefined : { toonflowAccount: result });
     if (saved && !request.signal.aborted) {
       await refreshToonflowProvider();
-      ElMessage.success("已连接 Kabuda AI 并同步全部 52 款模型");
+      ElMessage.success("已连接 Kabuda AI 并同步全部最新模型");
       emit("loggedIn");
     }
   } catch (error) {

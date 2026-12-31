@@ -1,10 +1,15 @@
 import {
-  KABUDA_CATALOG_VERSION,
   buildKabudaLanguageProviderSource,
   buildKabudaMediaProviderSource,
   buildKabudaModelCatalogList,
+  getActiveKabudaCatalogVersion,
+  kabudaAudioModels,
+  kabudaChatModels,
+  kabudaImageModels,
   kabudaRechargeShopUrl,
   kabudaStudioUrl,
+  kabudaVideoModels,
+  syncRemoteKabudaCatalog,
 } from "./kabudaCatalog";
 import { getKabudaGatewayOrigin } from "./kabudaBootstrap";
 import type {
@@ -369,6 +374,7 @@ export class Toonflow implements Channel {
   }
 
   async getProviderSource(options: AuthenticatedOptions): Promise<ProviderSources> {
+    await syncRemoteKabudaCatalog({ force: true, signal: options.signal });
     const session = decodeSession(options.token);
     return {
       language: buildKabudaLanguageProviderSource({ id: "Toonflow", origin: this.baseUrl, token: session.apiKey }),
@@ -377,19 +383,22 @@ export class Toonflow implements Channel {
   }
 
   async getVendors(_kind: VendorKind): Promise<Vendor[]> {
+    await syncRemoteKabudaCatalog();
+    const total = kabudaVideoModels.length + kabudaImageModels.length + kabudaAudioModels.length + kabudaChatModels.length;
     return [
       {
         id: "kabudaAi",
         name: "Kabuda AI 官方算力枢纽",
-        description: `一站驱动 21 款全明星视频（含即梦 Seedance 2.6 / 2.6 Flash）、8 款旗舰生图、4 款音频音乐与 19 款多模态推理模型（共 52 款 · 人民币明码实结 · DeepSeek V4 全系官方 5 折，${this.baseUrl}）`,
+        description: `一站驱动 ${kabudaVideoModels.length} 款全明星视频（含即梦 2.6 双策略、Muse 60s 视频参考、万相 45s、海螺 H3）、${kabudaImageModels.length} 款旗舰生图、${kabudaAudioModels.length} 款音频音乐与 ${kabudaChatModels.length} 款多模态推理模型（共 ${total} 款 · 支持云端热更新 · 人民币明码实结，${this.baseUrl}）`,
         updateTime: Date.now(),
-        version: KABUDA_CATALOG_VERSION,
+        version: getActiveKabudaCatalogVersion(),
       },
     ];
   }
 
   async getVendorSource(id: string, kind: VendorKind): Promise<VendorSource> {
     if (id !== "kabudaAi") fail("仅支持内置 Kabuda AI 官方供应商");
+    await syncRemoteKabudaCatalog({ force: true });
     const source = kind === "language"
       ? buildKabudaLanguageProviderSource({ id: "kabudaAi", origin: this.baseUrl })
       : buildKabudaMediaProviderSource({ id: "kabudaAi", origin: this.baseUrl });
@@ -398,7 +407,7 @@ export class Toonflow implements Channel {
       name: "Kabuda AI 官方算力枢纽",
       description: `Kabuda AI 统一多模态算力网关 (${this.baseUrl})`,
       updateTime: Date.now(),
-      version: KABUDA_CATALOG_VERSION,
+      version: getActiveKabudaCatalogVersion(),
       source,
     };
   }
@@ -746,6 +755,7 @@ export class Toonflow implements Channel {
   }
 
   async getModelData(params: ModelDataParams): Promise<ModelData[]> {
+    await syncRemoteKabudaCatalog();
     const all = buildKabudaModelCatalogList();
     if (params.type === "all") return all;
     return all.filter(item => item.type === params.type);

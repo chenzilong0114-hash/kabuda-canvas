@@ -120,8 +120,8 @@ let attachmentDragDepth = 0;
 const quickPresets = [
   {
     title: "角色定妆 + 一键转电影级有声视频",
-    badge: "Seedance 2.6 · 万相 3.0",
-    prompt: "请在画布上搭建完整的「角色定妆 -> 一致性质检 -> 动态有声视频」工作流：先用 banana-3 生成角色定妆基准图与分镜首帧，通过「一致性检查」节点核验无误后，连接到「视频生成」节点（使用 jimeng-seedance-2.6 或 jimeng-seedance-2.6-flash）直出有声电影分镜视频。",
+    badge: "Seedance 2.6 · Muse 60s",
+    prompt: "请在画布上搭建完整的「角色定妆 -> 一致性质检 -> 动态有声视频」工作流：先用 banana-3 生成角色定妆基准图与分镜首帧，通过「一致性检查」节点核验无误后，连接到「视频生成」节点（使用 jimeng-seedance-2.6-pro 或 muse-video）直出有声电影分镜视频。",
   },
   {
     title: "角色三视图 + 连续多场景一致套图",
@@ -142,11 +142,11 @@ const quickPresets = [
 
 const modelCards = [
   {
-    id: "jimeng-seedance-2.6-flash / jimeng-seedance-2.6",
-    name: "21 款全明星在线视频",
-    role: "即梦 2.6 新品上线",
+    id: "jimeng-seedance-2.6-pro / muse-video",
+    name: "26 款全明星在线视频",
+    role: "即梦 2.6 双策略 · Muse 60s 含视频参考",
     price: "¥0.10/秒起",
-    desc: "即梦 Seedance 2.6 Flash (30s 仅 ¥6) / 2.6 全能 (¥0.80/s 0加价)、万相 40s (¥5)、海螺 H3 (¥0.10/s)、可灵 V4.5 (45s) 全接入。",
+    desc: "即梦 2.6 Pro (720P ¥9 / 1080P ¥12 含10视)、2.6 Flash (480P ¥3 含5视 / ¥0.20/s)、Muse 60s (¥0.12/s 含10视)、万相 45s、海螺 H3 (12档) 全接入且支持云端热更新。",
   },
   {
     id: "banana-3",

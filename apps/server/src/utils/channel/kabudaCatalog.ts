@@ -1,13 +1,90 @@
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { writeAtomicSync } from "@toonflow/file";
 import { getKabudaGatewayOrigin } from "./kabudaBootstrap";
 import type { ModelData } from "./types";
 
-export const KABUDA_CATALOG_VERSION = "2.13.1";
+export const KABUDA_CATALOG_VERSION = "2.14.0";
 export const kabudaGatewayOrigin = getKabudaGatewayOrigin();
 export const kabudaStudioUrl = `${kabudaGatewayOrigin}/`;
 export const kabudaRechargeShopUrl = "https://wzyp.cn/shop/VU18KPD5";
 
+export type KabudaVideoPricing = {
+  mode: "flat" | "perSec";
+  defaultRate: number;
+  byRes?: Record<string, number>;
+  byResWithRefVideo?: Record<string, number>;
+  refVideoMultiplier?: number;
+  byMotionQuality?: Record<string, number>;
+  tips?: string;
+};
+
+export type KabudaImageModel = {
+  id: string;
+  label: string;
+  type: "image";
+  mode: Array<string | string[]>;
+  imageRatios: string[];
+  imageSizes: string[];
+  rules?: Array<Record<string, unknown>>;
+  unitRmb: number;
+  summary: string;
+  tags: string[];
+};
+
+export type KabudaVideoModel = {
+  id: string;
+  label: string;
+  type: "video";
+  audio: boolean | "optional";
+  mode: Array<string | string[]>;
+  durationResolutionMap: Array<{ duration: number[]; resolution: string[]; ratio?: string[] }>;
+  rules?: Array<Record<string, unknown>>;
+  perCall: boolean;
+  unitRmb: number;
+  pricing?: KabudaVideoPricing;
+  summary: string;
+  tags: string[];
+};
+
+export type KabudaAudioModel = {
+  id: string;
+  label: string;
+  type: "audio";
+  unitRmb: number;
+  priceUnit: string;
+  summary: string;
+  tags: string[];
+  voices?: Array<{ title: string; voice: string }>;
+  rules?: Array<Record<string, unknown>>;
+};
+
+export type KabudaChatModel = {
+  id: string;
+  label: string;
+  inputRmb: number;
+  outputRmb: number;
+  contextWindow: number;
+  maxOutputTokens: number;
+  tier: string;
+  vision: boolean;
+  tags: string[];
+  summary: string;
+};
+
+export type KabudaCatalogManifest = {
+  schemaVersion: 1;
+  catalogVersion: string;
+  updatedAt: string;
+  imageModels: KabudaImageModel[];
+  videoModels: KabudaVideoModel[];
+  audioModels: KabudaAudioModel[];
+  chatModels: KabudaChatModel[];
+};
+
 // 8 款御三家与行业最常用旗舰生图模型（人民币明码一口价）
-export const kabudaImageModels = [
+export const kabudaImageModels: KabudaImageModel[] = [
   {
     id: "banana-3",
     label: "Google 纳米香蕉 3（8K旗舰 · 14图锁脸 · 透明底 · ¥0.27/张）",
@@ -256,8 +333,8 @@ export const kabudaImageModels = [
   },
 ];
 
-// 23 款全明星在线视频模型（含 G18 即梦 Seedance 2.6 官方满血 & 按秒全能、可灵动作控制 V3 与万相视频换人 · 人民币透明计费）
-export const kabudaVideoModels = [
+// 26 款全明星在线视频模型（星河 15 款含即梦 2.6 按条/按秒双策略、Muse 60s 视频参考、万相 HappyWan 45s、海螺 H3 12档 + G18 11 款 · 支持云端热更新 · 人民币透明计费）
+export const kabudaVideoModels: KabudaVideoModel[] = [
   {
     id: "kling-motion-control-v3",
     label: "可灵 动作控制 V3（视频复刻 · 1图+1动作视频 · ¥0.89/秒起）",
@@ -297,6 +374,12 @@ export const kabudaVideoModels = [
     ],
     perCall: false,
     unitRmb: 0.89,
+    pricing: {
+      mode: "perSec",
+      defaultRate: 0.89,
+      byMotionQuality: { std: 0.89, pro: 1.19 },
+      tips: "可灵动作控制约 ¥{rate}/秒 × {sec} 秒（按动作视频实际时长精准实结，失败 100% 退费）",
+    },
     summary: "深度动作捕捉复刻：上传 1 张角色图 + 1 段 3–30 秒单人连续动作视频，让图中人物 1:1 复刻原视频的肢体动作与微表情，可保留原声；标准约 ¥0.89/秒、高品质约 ¥1.19/秒，按实结。",
     tags: ["动作控制", "视频复刻", "微表情", "按实结"],
   },
@@ -323,6 +406,12 @@ export const kabudaVideoModels = [
     ],
     perCall: false,
     unitRmb: 0.42,
+    pricing: {
+      mode: "perSec",
+      defaultRate: 0.42,
+      byMotionQuality: { "wan-std": 0.42, "wan-pro": 0.63 },
+      tips: "万相视频换人约 ¥{rate}/秒 × {sec} 秒（按参考视频实际时长精准实结，失败 100% 退费）",
+    },
     summary: "一键视频换人：上传 1 张人物图 + 1 段单人连续镜头视频，原视频的动作、灯光、运镜与场景完全保留，只把主角换成你的人物，无需写提示词；标准约 ¥0.42/秒、专业约 ¥0.63/秒，按实结。",
     tags: ["视频换人", "视频复刻", "免提示词", "按实结"],
   },
@@ -337,6 +426,13 @@ export const kabudaVideoModels = [
     ],
     perCall: false,
     unitRmb: 0.96,
+    pricing: {
+      mode: "perSec",
+      defaultRate: 0.96,
+      byRes: { "720P": 0.96, "1080P": 2.35, "4K": 3.64 },
+      byResWithRefVideo: { "720P": 1.91, "1080P": 2.35, "4K": 3.64 },
+      tips: "即梦 2.6 官方按秒约 ¥{rate}/秒 × {sec} 秒（按实际多退少补，失败 100% 退费）",
+    },
     summary: "即梦 2.6 官方全能按秒版（4–30 秒，720P/1080P/4K），支持最多 30 图 + 10 视频 + 10 音频参考；720P 无视频约 ¥0.79–0.96/秒、带参考视频约 ¥1.91/秒，按实际扣费多退少补。",
     tags: ["2.6官方按秒", "30图10视10音", "4K", "按实结"],
   },
@@ -370,12 +466,39 @@ export const kabudaVideoModels = [
     ],
     perCall: false,
     unitRmb: 2.4,
+    pricing: {
+      mode: "perSec",
+      defaultRate: 2.4,
+      byRes: { "720P": 2.4, "1080P": 5.93, "4K": 9.56 },
+      byResWithRefVideo: { "720P": 3.31, "1080P": 5.93, "4K": 9.56 },
+      tips: "即梦 2.6 官方满血约 ¥{rate}/秒 × {sec} 秒（支持编辑/延长/免人像认证，按实际多退少补）",
+    },
     summary: "即梦 2.6 官方满血全形态旗舰（4–30 秒，720P/1080P/4K），30 图 + 10 视 + 10 音免人像认证，原生支持视频编辑/局部重绘、延长与联网搜索；720P 无视频约 ¥2.40/秒、带视频约 ¥3.31/秒按实结。",
     tags: ["2.6满血旗舰", "免人像认证", "视频编辑", "4K"],
   },
   {
+    id: "jimeng-seedance-2.6-pro",
+    label: "即梦 Seedance 2.6 Pro 一口价（720P ¥9 / 1080P ¥12 · 30图10视10音）",
+    type: "video" as const,
+    audio: true,
+    mode: ["text", "singleImage", ["imageReference:30", "videoReference:10", "audioReference:10"]],
+    durationResolutionMap: [
+      { duration: [4, 5, 8, 10, 15, 20, 30], resolution: ["720P", "1080P"], ratio: ["16:9", "9:16"] },
+    ],
+    perCall: true,
+    unitRmb: 9,
+    pricing: {
+      mode: "flat",
+      defaultRate: 9,
+      byRes: { "720P": 9, "1080P": 12 },
+      tips: "即梦 2.6 Pro 4-30 秒一口价：720P ¥9/条 · 1080P ¥12/条（30图10视10音，参考视频 0 加价）",
+    },
+    summary: "即梦 2.6 旗舰按条一口价（4–30 秒同价：720P ¥9/条 · 1080P ¥12/条，跑满 30 秒折低至 ¥0.30/秒），支持最多 30 图 + 10 视频 + 10 音频参考且参考视频 0 加价。",
+    tags: ["2.6 Pro一口价", "720P ¥9 / 1080P ¥12", "30图10视10音"],
+  },
+  {
     id: "jimeng-seedance-2.6",
-    label: "即梦 Seedance 2.6 图音按秒（2.6新品 · 30图10音 · ¥0.80/秒）",
+    label: "即梦 Seedance 2.6 图音按秒（720P · 30图10音 · ¥0.80/秒）",
     type: "video" as const,
     audio: true,
     mode: ["text", "singleImage", ["imageReference:30", "audioReference:10"]],
@@ -384,36 +507,165 @@ export const kabudaVideoModels = [
     ],
     perCall: false,
     unitRmb: 0.8,
-    summary: "字节即梦 2.6 图音按秒版（5–30 秒，720P ¥0.80/秒），支持最多 30 图 + 10 音频参考；如需传入参考视频请选用 seedance-2.6-guanfang-anmiao 或 seedance-2.6-guanfang。",
-    tags: ["2.6新品", "30图10音", "¥0.80/秒"],
+    pricing: { mode: "perSec", defaultRate: 0.8 },
+    summary: "字节即梦 2.6 图音按秒版（5–30 秒，720P ¥0.80/秒），支持最多 30 图 + 10 音频参考；如需传入参考视频请选用 jimeng-seedance-2.6-pro（一口价 ¥9起）或 seedance-2.6-guanfang-anmiao。",
+    tags: ["2.6按秒", "30图10音", "¥0.80/秒"],
   },
   {
     id: "jimeng-seedance-2.6-flash",
-    label: "即梦 Seedance 2.6 Flash 一口价（2.6新品 · 4-30秒仅¥6/条）",
+    label: "即梦 Seedance 2.6 Flash 一口价（480P ¥3含视频 / 720P ¥6.6 · 4-30s）",
     type: "video" as const,
     audio: true,
-    mode: ["text", "singleImage", ["imageReference:10", "audioReference:5"]],
+    mode: ["text", "singleImage", ["imageReference:10", "videoReference:5", "audioReference:5"]],
     durationResolutionMap: [
-      { duration: [4, 5, 8, 10, 15, 20, 30], resolution: ["720P"], ratio: ["16:9", "9:16"] },
+      { duration: [4, 5, 8, 10, 15, 20, 30], resolution: ["480P", "720P"], ratio: ["16:9", "9:16"] },
     ],
     perCall: true,
-    unitRmb: 6,
-    summary: "即梦 2.6 Flash 极速一口价（4–30 秒统一仅 ¥6/条，比 2.5 Flash 一口价 ¥7 还省 ¥1，跑满 30 秒折仅 ¥0.20/秒），支持 10 图 + 5 音频参考。",
-    tags: ["2.6 Flash新品", "30秒仅¥6/条", "折¥0.20/秒"],
+    unitRmb: 3,
+    pricing: {
+      mode: "flat",
+      defaultRate: 6.6,
+      byRes: { "480P": 3, "720P": 6.6 },
+      tips: "即梦 2.6 Flash 4-30 秒一口价：480P ¥3/条（10图5音5视频），720P ¥6.6/条（10图5音）",
+    },
+    summary: "即梦 2.6 Flash 双分辨率一口价（4–30 秒）：选 480P 仅 ¥3/条且支持 10 图 + 5 音 + 5 视频（跑满 30 秒折 ¥0.10/秒）；选 720P 为 ¥6.6/条（10 图 + 5 音）。",
+    tags: ["480P ¥3含5视", "720P ¥6.6", "30s一口价"],
+  },
+  {
+    id: "jimeng-seedance-2.6-flash-s",
+    label: "即梦 Seedance 2.6 Flash 按秒（480P ¥0.20含视频 / 720P ¥0.30 · 4-30s）",
+    type: "video" as const,
+    audio: true,
+    mode: ["text", "singleImage", ["imageReference:10", "videoReference:5", "audioReference:5"]],
+    durationResolutionMap: [
+      { duration: [4, 5, 8, 10, 15, 20, 30], resolution: ["480P", "720P"], ratio: ["16:9", "9:16"] },
+    ],
+    perCall: false,
+    unitRmb: 0.2,
+    pricing: {
+      mode: "perSec",
+      defaultRate: 0.3,
+      byRes: { "480P": 0.2, "720P": 0.3 },
+      tips: "即梦 2.6 Flash 按秒：480P ¥0.20/秒（10图5音5视频），720P ¥0.30/秒（10图5音）",
+    },
+    summary: "即梦 2.6 Flash 双分辨率按秒版（4–30 秒）：选 480P 仅 ¥0.20/秒且支持 10 图 + 5 音 + 5 视频（5 秒试镜仅 ¥1）；选 720P 仅 ¥0.30/秒（10 图 + 5 音）。",
+    tags: ["480P ¥0.20含5视", "720P ¥0.30/秒", "短镜试镜王"],
+  },
+  {
+    id: "muse-video",
+    label: "Muse Video 60s 旗舰（30图10视10音 · 6画幅 · ¥0.12/秒）",
+    type: "video" as const,
+    audio: true,
+    mode: ["text", "singleImage", ["imageReference:30", "videoReference:10", "audioReference:10"]],
+    durationResolutionMap: [
+      { duration: [5, 8, 10, 15, 20, 30, 45, 60], resolution: ["720P"], ratio: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"] },
+    ],
+    perCall: false,
+    unitRmb: 0.12,
+    pricing: {
+      mode: "perSec",
+      defaultRate: 0.12,
+      tips: "Muse 60s 旗舰 ¥0.12/秒 × {sec} 秒（30图10视10音 · 6画幅 · 失败 100% 退费）",
+    },
+    summary: "星河 Muse 60 秒超长电影感全能旗舰（5–60 秒，720P，6 种画幅），支持最多 30 图 + 10 参考视频 + 10 音频融合参考，仅 ¥0.12/秒超值出片。",
+    tags: ["¥0.12/秒", "最长60秒", "30图10视10音", "6画幅"],
+  },
+  {
+    id: "muse-video-v2",
+    label: "Muse Video V2 60s（20图5视5音 · 6画幅 · ¥0.12/秒）",
+    type: "video" as const,
+    audio: true,
+    mode: ["text", "singleImage", ["imageReference:20", "videoReference:5", "audioReference:5"]],
+    durationResolutionMap: [
+      { duration: [5, 8, 10, 15, 20, 30, 45, 60], resolution: ["720P"], ratio: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"] },
+    ],
+    perCall: false,
+    unitRmb: 0.12,
+    pricing: {
+      mode: "perSec",
+      defaultRate: 0.12,
+      tips: "Muse V2 60s ¥0.12/秒 × {sec} 秒（20图5视5音 · 6画幅 · 失败 100% 退费）",
+    },
+    summary: "星河 Muse2 第二代 60 秒长镜视频模型（5–60 秒，720P，6 种画幅），支持最多 20 图 + 5 参考视频 + 5 音频参考，仅 ¥0.12/秒。",
+    tags: ["Muse V2", "最长60秒", "20图5视5音", "¥0.12/秒"],
+  },
+  {
+    id: "happywan-video",
+    label: "万相 HappyWan Prime 45s（50图10视10音 · 720P ¥0.60/秒）",
+    type: "video" as const,
+    audio: true,
+    mode: ["text", "singleImage", ["imageReference:50", "videoReference:10", "audioReference:10"]],
+    durationResolutionMap: [
+      { duration: [4, 5, 8, 10, 15, 20, 30, 45], resolution: ["480P", "720P", "1080P"], ratio: ["16:9", "9:16"] },
+    ],
+    perCall: false,
+    unitRmb: 0.6,
+    pricing: {
+      mode: "perSec",
+      defaultRate: 0.6,
+      byRes: { "480P": 0.4, "720P": 0.6, "1080P": 1.2 },
+      refVideoMultiplier: 2,
+      tips: "万相 Prime：480P ¥0.40 / 720P ¥0.60 / 1080P ¥1.20 每秒（带参考视频按参考时长等额加价，失败 100% 退费）",
+    },
+    summary: "阿里万相 HappyWan Prime 全分辨率 4–45 秒超长叙事旗舰（480P ¥0.40 / 720P ¥0.60 / 1080P ¥1.20 每秒），支持最多 50 图 + 10 视 + 10 音（带参考视频按参考时长等额加价）。",
+    tags: ["最长45秒", "50图10视10音", "480P-1080P"],
+  },
+  {
+    id: "happywan-new",
+    label: "万相 HappyWan 轻量版 45s（50图10音 · 480P ¥0.30/秒起）",
+    type: "video" as const,
+    audio: true,
+    mode: ["text", "singleImage", ["imageReference:50", "audioReference:10"]],
+    durationResolutionMap: [
+      { duration: [4, 5, 8, 10, 15, 20, 30, 45], resolution: ["480P", "720P", "1080P"], ratio: ["16:9", "9:16"] },
+    ],
+    perCall: false,
+    unitRmb: 0.5,
+    pricing: {
+      mode: "perSec",
+      defaultRate: 0.5,
+      byRes: { "480P": 0.3, "720P": 0.5, "1080P": 0.9 },
+      tips: "万相轻量版：480P ¥0.30 / 720P ¥0.50 / 1080P ¥0.90 每秒（50图10音，失败 100% 退费）",
+    },
+    summary: "阿里万相 HappyWan 轻量按秒版（4–45 秒，480P ¥0.30 / 720P ¥0.50 / 1080P ¥0.90 每秒），支持最多 50 图 + 10 音频参考，不含参考视频更省钱。",
+    tags: ["480P ¥0.30起", "最长45秒", "50图10音"],
   },
   {
     id: "minimax-hailuo-h3",
-    label: "海螺 MiniMax H3（10秒仅¥1 · 480P-1440P · ¥0.10/秒）",
+    label: "海螺 MiniMax H3（12档 480P–2K · 9图3音 · ¥0.10/秒起）",
     type: "video" as const,
     audio: true,
     mode: ["text", "singleImage", ["imageReference:9", "audioReference:3"]],
     durationResolutionMap: [
-      { duration: [3, 4, 5, 6, 8, 10, 12, 15], resolution: ["480P", "768P", "1088P", "1440P"], ratio: ["16:9", "9:16"] },
+      {
+        duration: [3, 4, 5, 6, 8, 10, 12, 15],
+        resolution: ["480P", "608P", "704P", "720P", "768P", "896P", "1080P", "1088P", "1280P", "1440P", "1536P", "2K"],
+        ratio: ["16:9", "9:16"],
+      },
     ],
     perCall: false,
     unitRmb: 0.1,
-    summary: "10 秒视频仅 ¥1（¥0.10/秒），多分辨率按秒主力（480P–1440P，3–15 秒），支持 9 图 + 3 音频与固定 Seed。",
-    tags: ["10秒仅¥1", "¥0.10/秒", "480P-1440P"],
+    pricing: {
+      mode: "perSec",
+      defaultRate: 0.12,
+      byRes: {
+        "480P": 0.1,
+        "608P": 0.1,
+        "704P": 0.12,
+        "720P": 0.12,
+        "768P": 0.12,
+        "896P": 0.12,
+        "1080P": 0.14,
+        "1088P": 0.14,
+        "1280P": 0.14,
+        "1440P": 0.16,
+        "1536P": 0.16,
+        "2K": 0.16,
+      },
+      tips: "海螺 H3：480P-608P ¥0.10 / 704P-896P ¥0.12 / 1080P-1280P ¥0.14 / 1440P-2K ¥0.16 每秒（支持 Seed）",
+    },
+    summary: "海螺 H3 新版（3–15 秒，12 档分辨率 480P–2K），480P/608P ¥0.10、704P–896P ¥0.12、1080P–1280P ¥0.14、1440P–2K ¥0.16 每秒，支持 9 图 + 3 音频与固定 Seed。",
+    tags: ["¥0.10/秒起", "12档 480P–2K", "9图3音"],
   },
   {
     id: "video-erase",
@@ -438,6 +690,7 @@ export const kabudaVideoModels = [
     ],
     perCall: false,
     unitRmb: 0.1,
+    pricing: { mode: "perSec", defaultRate: 0.1 },
     summary: "AI 自动识别并擦除视频台标、Logo、半透明水印或硬字幕，原片画质无损，最高支持 4K 源片，按实结低至 ¥0.03–0.10/秒。",
     tags: ["低至¥0.03/秒", "去水印去字幕", "最高4K源片"],
   },
@@ -452,36 +705,9 @@ export const kabudaVideoModels = [
     ],
     perCall: false,
     unitRmb: 0.15,
+    pricing: { mode: "perSec", defaultRate: 0.15 },
     summary: "xAI Grok 新一代首帧/图生有声视频（1–15 秒，480P/720P），物理运镜连贯自然，仅 ¥0.15/秒（10 秒仅 ¥1.5）。",
     tags: ["¥0.15/秒", "首帧驱动", "自带音效"],
-  },
-  {
-    id: "muse-video",
-    label: "Muse Video 30s 长镜（720P · ¥0.22/秒）",
-    type: "video" as const,
-    audio: true,
-    mode: ["text", "singleImage"],
-    durationResolutionMap: [
-      { duration: [4, 5, 8, 10, 15, 20, 30], resolution: ["720p"], ratio: ["16:9", "9:16"] },
-    ],
-    perCall: false,
-    unitRmb: 0.22,
-    summary: "海外电影感长镜视频模型（720P，4–30 秒），支持文生与参考图驱动，仅 ¥0.22/秒实惠出片。",
-    tags: ["¥0.22/秒", "最长30秒", "电影光影"],
-  },
-  {
-    id: "wan3.0",
-    label: "阿里万相 Wan 3.0 全形态（首尾帧/参考生 · ¥0.30/秒起）",
-    type: "video" as const,
-    audio: true,
-    mode: ["text", "singleImage", "endFrameOptional", ["imageReference:6"]],
-    durationResolutionMap: [
-      { duration: [3, 5, 8, 10, 15, 20, 30], resolution: ["480P", "720P", "1080P"], ratio: ["16:9", "9:16", "1:1", "4:3", "3:4"] },
-    ],
-    perCall: false,
-    unitRmb: 0.3,
-    summary: "阿里云万相 3.0 文生 / 首尾帧 / 多图参考全形态一体（2–30 秒，480P–1080P 有声直出），中文分镜极佳，¥0.30/秒起。",
-    tags: ["¥0.30/秒起", "首尾帧/参考生", "最长30秒"],
   },
   {
     id: "jimeng-seedance-2.5-flash",
@@ -494,6 +720,7 @@ export const kabudaVideoModels = [
     ],
     perCall: false,
     unitRmb: 0.56,
+    pricing: { mode: "perSec", defaultRate: 0.56, byRes: { "480P": 0.3, "720P": 0.56 } },
     summary: "即梦 2.5 极速全能按秒版（4–30 秒，480P ¥0.30/秒 · 720P ¥0.56/秒），支持 10 图 + 5 视频 + 5 音频且参考视频 0 加价。",
     tags: ["480P ¥0.30 / 720P ¥0.56", "10图5视5音", "参考视频0加价"],
   },
@@ -508,6 +735,7 @@ export const kabudaVideoModels = [
     ],
     perCall: false,
     unitRmb: 0.37,
+    pricing: { mode: "perSec", defaultRate: 0.37 },
     summary: "PixVerse V6 文生 / 首帧 / 首尾帧一体（3–15 秒，最高 1080P 有声），擅长大幅度动作与转场特效，¥0.37/秒。",
     tags: ["¥0.37/秒", "首尾帧衔接", "动作特效"],
   },
@@ -522,22 +750,9 @@ export const kabudaVideoModels = [
     ],
     perCall: false,
     unitRmb: 0.42,
+    pricing: { mode: "perSec", defaultRate: 0.42 },
     summary: "生数 Vidu Q4 漫剧与影视视频旗舰（3–12 秒，最高 4K），多参考图跨镜头角色一致性极强，¥0.42/秒。",
     tags: ["¥0.42/秒", "角色高一致", "最高4K"],
-  },
-  {
-    id: "happywan-video",
-    label: "万相 HappyWan 45s 超长全能（720P ¥0.50/秒）",
-    type: "video" as const,
-    audio: true,
-    mode: ["text", "singleImage", ["imageReference:50", "videoReference:10", "audioReference:10"]],
-    durationResolutionMap: [
-      { duration: [4, 5, 8, 10, 15, 20, 30, 45], resolution: ["480P", "720P", "1080P"], ratio: ["16:9", "9:16"] },
-    ],
-    perCall: false,
-    unitRmb: 0.5,
-    summary: "阿里万相 HappyWan 全分辨率 4–45 秒超长叙事视频（480P ¥0.36 / 720P ¥0.50 / 1080P ¥0.60 每秒），支持 50 图 + 10 视 + 10 音。",
-    tags: ["最长45秒", "50图10视10音", "480P-1080P"],
   },
   {
     id: "kling-v4.5-preview",
@@ -550,6 +765,7 @@ export const kabudaVideoModels = [
     ],
     perCall: false,
     unitRmb: 0.7,
+    pricing: { mode: "perSec", defaultRate: 0.7, byRes: { "480P": 0.7, "1080P": 2.8 } },
     summary: "快手最新可灵 4.5 旗舰（3–45 秒自带原生声音），支持文生与首尾帧，480p 样片约 ¥0.68/秒可一键转 1080p 正片。",
     tags: ["最长45秒原生音", "480p试镜省返工", "可灵4.5最新"],
   },
@@ -564,6 +780,7 @@ export const kabudaVideoModels = [
     ],
     perCall: false,
     unitRmb: 0.72,
+    pricing: { mode: "perSec", defaultRate: 0.72 },
     summary: "字节即梦 Seedance 2.5 全能参考按秒版（5–30 秒，720P ¥0.72/秒），支持最多 30 图 + 10 视 + 10 音参考。",
     tags: ["¥0.72/秒", "30图10视10音", "5-30秒"],
   },
@@ -578,6 +795,7 @@ export const kabudaVideoModels = [
     ],
     perCall: false,
     unitRmb: 0.8,
+    pricing: { mode: "perSec", defaultRate: 0.8 },
     summary: "即梦 Seedance 2.5 真人不卡脸按秒版（5–30 秒，720P ¥0.80/秒），支持最多 30 图 + 10 音频参考，真人出镜免卡脸。",
     tags: ["不卡脸按秒", "¥0.80/秒", "30图10音频"],
   },
@@ -592,6 +810,7 @@ export const kabudaVideoModels = [
     ],
     perCall: false,
     unitRmb: 1.24,
+    pricing: { mode: "perSec", defaultRate: 1.24 },
     summary: "快手可灵 4.0 电影级运镜与光影（3–15 秒，720P，¥1.24/秒），支持文生、首帧图生与参考视频运镜融合。",
     tags: ["可灵4.0", "视频运镜参考", "¥1.24/秒"],
   },
@@ -606,6 +825,7 @@ export const kabudaVideoModels = [
     ],
     perCall: true,
     unitRmb: 1.4,
+    pricing: { mode: "flat", defaultRate: 1.4, tips: "10 秒有声一口价 ¥1.4/条（折 ¥0.14/秒）" },
     summary: "Google 原生多模态 10 秒有声视频一口价仅 ¥1.4/条（折合仅 ¥0.14/秒），支持多参考图。",
     tags: ["10秒仅¥1.4", "折¥0.14/秒", "Google御三家"],
   },
@@ -620,22 +840,24 @@ export const kabudaVideoModels = [
     ],
     perCall: true,
     unitRmb: 2,
+    pricing: { mode: "flat", defaultRate: 2, tips: "4-15 秒一口价 ¥2/条（跑满 15 秒折 ¥0.133/秒）" },
     summary: "即梦 Seedance 2.0 极速一口价特惠版（720P，4–15 秒同价 ¥2/条，跑满 15 秒折 ¥0.133/秒），支持 6 种画幅与 9 图参考。",
     tags: ["一口价¥2/条", "6种画幅", "9图参考"],
   },
   {
     id: "jimeng-seedance-2.5-flash-c",
-    label: "即梦 Seedance 2.5 Flash 一口价（4-30秒 · ¥7/条）",
+    label: "即梦 Seedance 2.5 Flash 一口价（4-30秒 · 30图10视10音 · ¥8/条）",
     type: "video" as const,
     audio: true,
-    mode: ["text", "singleImage", ["imageReference:10", "videoReference:5", "audioReference:5"]],
+    mode: ["text", "singleImage", ["imageReference:30", "videoReference:10", "audioReference:10"]],
     durationResolutionMap: [
       { duration: [4, 5, 8, 10, 15, 20, 30], resolution: ["720P"], ratio: ["16:9", "9:16"] },
     ],
     perCall: true,
-    unitRmb: 7,
-    summary: "即梦 2.5 Flash 720P 超值一口价（4–30 秒统一 ¥7/条，跑满 30 秒折 ¥0.233/秒），支持 10 图 + 5 视频 + 5 音频参考。",
-    tags: ["30秒一口价¥7", "最长30秒", "10图5视5音"],
+    unitRmb: 8,
+    pricing: { mode: "flat", defaultRate: 8, tips: "4-30 秒 720P 一口价 ¥8/条（含 30图10视10音）" },
+    summary: "即梦 2.5 Flash 720P 一口价（4–30 秒统一 ¥8/条，跑满 30 秒折 ¥0.267/秒），支持 30 图 + 10 视频 + 10 音频参考。",
+    tags: ["30秒一口价¥8", "最长30秒", "30图10视10音"],
   },
   {
     id: "jimeng-seedance-2.5-pro",
@@ -648,13 +870,14 @@ export const kabudaVideoModels = [
     ],
     perCall: true,
     unitRmb: 10,
+    pricing: { mode: "flat", defaultRate: 10, tips: "5-30 秒满血原生人脸一口价 ¥10/条（30图10视10音，折 ¥0.33/秒）" },
     summary: "即梦 Seedance 2.5 满血原生人脸一口价（720P，5–30 秒 ¥10/条，折 ¥0.33/秒），支持 30 图 + 10 视 + 10 音，30 秒精品成片旗舰。",
     tags: ["原生人脸", "30秒仅¥10/条", "折¥0.33/秒"],
   },
 ];
 
 // 4 款精选音频与音乐模型（人民币明码实结）
-export const kabudaAudioModels = [
+export const kabudaAudioModels: KabudaAudioModel[] = [
   {
     id: "suno-v6",
     label: "Suno V6 音乐旗舰（一次出2首 · ¥1.1/次）",
@@ -826,7 +1049,7 @@ export const kabudaAudioModels = [
 ];
 
 // 19 款「御三家最新 + 国产顶流」多模态推理模型（人民币明码实结 · DeepSeek V4 全系官方 5 折 · 24h 通价）
-export const kabudaChatModels = [
+export const kabudaChatModels: KabudaChatModel[] = [
   // === Google Gemini 最新家族（4 款 · 视觉一致性裁判首推） ===
   { id: "gem-4-hydrogen", label: "Google Gemini 4 Hydrogen（🏆 视觉一致性质检主力 · ¥3.39/M）", inputRmb: 3.393, outputRmb: 16.965, contextWindow: 1048576, maxOutputTokens: 65536, tier: "高性价比", vision: true, tags: ["一致性质检首推", "Google最新", "1M上下文"], summary: "Google Gemini 4 原生多模态推理主力（输入 ¥3.39/1M），多图并排细微差异识别与角色/画风一致性质检表现最佳。" },
   { id: "gem-3.8-flash", label: "Google Gemini 3.8 Flash（⚡ 极速实时秒级看图 · ¥1.03/M）", inputRmb: 1.0282, outputRmb: 5.1002, contextWindow: 1048576, maxOutputTokens: 32768, tier: "超值轻量", vision: true, tags: ["实时秒检", "1M上下文", "¥1.03/M"], summary: "高速原生多模态 Flash（输入仅 ¥1.03/1M），单次出图实时秒级质检不到 ¥0.005，兼顾速度与视觉细节。" },
@@ -854,6 +1077,285 @@ export const kabudaChatModels = [
   { id: "coze-2-2-turbo-261215", label: "字节 Coze 2.2 Turbo 全模态（看视频/音频/PDF · ¥8.23/M）", inputRmb: 8.2252, outputRmb: 41.126, contextWindow: 1000000, maxOutputTokens: 32768, tier: "旗舰主力", vision: true, tags: ["看视频/音频/PDF", "百万上下文", "全模态"], summary: "字节最新全模态高速推理模型，原生支持图片、视频、音频、PDF 混合理解，具备百万级上下文、深度思考与工具调用能力。" },
   { id: "qwen4-max", label: "阿里千问 Qwen 4 Max（最新满血中文多模态旗舰 · ¥28.18/M）", inputRmb: 28.1838, outputRmb: 84.2357, contextWindow: 400000, maxOutputTokens: 32768, tier: "旗舰主力", vision: true, tags: ["千问4最新满血", "中文视觉", "商业策划"], summary: "阿里云最新一代千问 4 Max 满血多模态旗舰，中文海报文字审校与本土商业策划顶尖。" },
 ];
+
+let activeCatalogVersion: string = KABUDA_CATALOG_VERSION;
+let activeCatalogUpdatedAt = "2026-12-31T09:50:00+08:00";
+let diskCacheLoaded = false;
+let lastRemoteSyncAt = 0;
+let inFlightCatalogSync: Promise<{ synced: boolean; changed: boolean; catalogVersion: string; modelCount: number }> | undefined;
+
+const CATALOG_SYNC_TTL_MS = 5 * 60 * 1000;
+const CATALOG_FETCH_TIMEOUT_MS = 4_000;
+const MAX_CATALOG_BYTES = 512 * 1024;
+const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
+
+function compareCatalogSemver(left: string, right: string): number {
+  const lm = SEMVER_RE.exec(left.trim().replace(/^[vV]/, ""));
+  const rm = SEMVER_RE.exec(right.trim().replace(/^[vV]/, ""));
+  if (!lm || !rm) return 0;
+  for (let i = 1; i <= 3; i++) {
+    const diff = Number(lm[i]) - Number(rm[i]);
+    if (diff !== 0) return diff > 0 ? 1 : -1;
+  }
+  const lPre = lm[4] ?? "";
+  const rPre = rm[4] ?? "";
+  if (!lPre && rPre) return 1;
+  if (lPre && !rPre) return -1;
+  return lPre.localeCompare(rPre);
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return Boolean(v) && typeof v === "object" && !Array.isArray(v);
+}
+
+function isFinitePositive(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0;
+}
+
+function isStringArray(v: unknown): v is string[] {
+  return Array.isArray(v) && v.every(item => typeof item === "string" && item.trim().length > 0);
+}
+
+function isModeArray(v: unknown): v is Array<string | string[]> {
+  return Array.isArray(v) && v.every(item =>
+    (typeof item === "string" && item.trim().length > 0)
+    || (Array.isArray(item) && item.every(sub => typeof sub === "string" && sub.trim().length > 0)),
+  );
+}
+
+function validateCatalogManifest(raw: unknown): KabudaCatalogManifest | null {
+  if (!isPlainObject(raw) || raw.schemaVersion !== 1) return null;
+  const catalogVersion = typeof raw.catalogVersion === "string" ? raw.catalogVersion.trim().replace(/^[vV]/, "") : "";
+  if (!SEMVER_RE.test(catalogVersion)) return null;
+  const updatedAt = typeof raw.updatedAt === "string" ? raw.updatedAt.trim() : "";
+  if (!Array.isArray(raw.imageModels) || !Array.isArray(raw.videoModels) || !Array.isArray(raw.audioModels) || !Array.isArray(raw.chatModels)) {
+    return null;
+  }
+  if (raw.imageModels.length === 0 || raw.videoModels.length === 0 || raw.chatModels.length === 0) return null;
+  if (raw.imageModels.length + raw.videoModels.length + raw.audioModels.length + raw.chatModels.length > 500) return null;
+
+  const checkUniqueIds = (list: unknown[]) => {
+    const seen = new Set<string>();
+    for (const item of list) {
+      if (!isPlainObject(item) || typeof item.id !== "string" || !item.id.trim() || typeof item.label !== "string" || !item.label.trim()) return false;
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+    }
+    return true;
+  };
+  if (!checkUniqueIds(raw.imageModels) || !checkUniqueIds(raw.videoModels) || !checkUniqueIds(raw.audioModels) || !checkUniqueIds(raw.chatModels)) {
+    return null;
+  }
+
+  for (const img of raw.imageModels) {
+    if (!isPlainObject(img) || img.type !== "image" || !isModeArray(img.mode) || !isStringArray(img.imageRatios) || !isStringArray(img.imageSizes) || !isFinitePositive(img.unitRmb) || typeof img.summary !== "string" || !Array.isArray(img.tags)) {
+      return null;
+    }
+  }
+  for (const vid of raw.videoModels) {
+    if (!isPlainObject(vid) || vid.type !== "video" || !isModeArray(vid.mode) || !Array.isArray(vid.durationResolutionMap) || vid.durationResolutionMap.length === 0 || typeof vid.perCall !== "boolean" || !isFinitePositive(vid.unitRmb) || typeof vid.summary !== "string" || !Array.isArray(vid.tags)) {
+      return null;
+    }
+    for (const drm of vid.durationResolutionMap) {
+      if (!isPlainObject(drm) || !Array.isArray(drm.duration) || !drm.duration.every(n => typeof n === "number" && Number.isFinite(n) && n > 0) || !isStringArray(drm.resolution)) {
+        return null;
+      }
+    }
+  }
+  for (const aud of raw.audioModels) {
+    if (!isPlainObject(aud) || aud.type !== "audio" || !isFinitePositive(aud.unitRmb) || typeof aud.priceUnit !== "string" || typeof aud.summary !== "string" || !Array.isArray(aud.tags)) {
+      return null;
+    }
+  }
+  for (const chat of raw.chatModels) {
+    if (!isPlainObject(chat) || !isFinitePositive(chat.inputRmb) || !isFinitePositive(chat.outputRmb) || !isFinitePositive(chat.contextWindow) || !isFinitePositive(chat.maxOutputTokens) || typeof chat.tier !== "string" || typeof chat.vision !== "boolean" || typeof chat.summary !== "string" || !Array.isArray(chat.tags)) {
+      return null;
+    }
+  }
+
+  return {
+    schemaVersion: 1,
+    catalogVersion,
+    updatedAt,
+    imageModels: structuredClone(raw.imageModels) as KabudaImageModel[],
+    videoModels: structuredClone(raw.videoModels) as KabudaVideoModel[],
+    audioModels: structuredClone(raw.audioModels) as KabudaAudioModel[],
+    chatModels: structuredClone(raw.chatModels) as KabudaChatModel[],
+  };
+}
+
+function catalogDigest(manifest: KabudaCatalogManifest): string {
+  return createHash("sha256").update(JSON.stringify({
+    catalogVersion: manifest.catalogVersion,
+    imageModels: manifest.imageModels,
+    videoModels: manifest.videoModels,
+    audioModels: manifest.audioModels,
+    chatModels: manifest.chatModels,
+  })).digest("hex");
+}
+
+export function exportKabudaCatalogManifest(): KabudaCatalogManifest {
+  return {
+    schemaVersion: 1,
+    catalogVersion: activeCatalogVersion,
+    updatedAt: activeCatalogUpdatedAt,
+    imageModels: structuredClone(kabudaImageModels),
+    videoModels: structuredClone(kabudaVideoModels),
+    audioModels: structuredClone(kabudaAudioModels),
+    chatModels: structuredClone(kabudaChatModels),
+  };
+}
+
+let activeCatalogHash = catalogDigest(exportKabudaCatalogManifest());
+
+function applyCatalogManifest(manifest: KabudaCatalogManifest): boolean {
+  const nextHash = catalogDigest(manifest);
+  if (nextHash === activeCatalogHash && activeCatalogVersion === manifest.catalogVersion) {
+    return false;
+  }
+  kabudaImageModels.splice(0, kabudaImageModels.length, ...manifest.imageModels);
+  kabudaVideoModels.splice(0, kabudaVideoModels.length, ...manifest.videoModels);
+  kabudaAudioModels.splice(0, kabudaAudioModels.length, ...manifest.audioModels);
+  kabudaChatModels.splice(0, kabudaChatModels.length, ...manifest.chatModels);
+  activeCatalogVersion = manifest.catalogVersion;
+  if (manifest.updatedAt) activeCatalogUpdatedAt = manifest.updatedAt;
+  activeCatalogHash = nextHash;
+  return true;
+}
+
+async function getCatalogCachePath(): Promise<string | null> {
+  try {
+    const { default: conf } = await import("@/utils/conf");
+    return join(dirname(conf.path), "kabuda-catalog-cache.json");
+  } catch {
+    return null;
+  }
+}
+
+async function loadCachedKabudaCatalogOnce(): Promise<void> {
+  if (diskCacheLoaded) return;
+  diskCacheLoaded = true;
+  const cachePath = await getCatalogCachePath();
+  if (!cachePath || !existsSync(cachePath)) return;
+  try {
+    const parsed = validateCatalogManifest(JSON.parse(readFileSync(cachePath, "utf8")));
+    if (parsed && compareCatalogSemver(parsed.catalogVersion, KABUDA_CATALOG_VERSION) >= 0) {
+      applyCatalogManifest(parsed);
+    }
+  } catch {
+    // 缓存文件损坏时自动忽略，沿用内置目录并由云端拉取覆盖。
+  }
+}
+
+export function getActiveKabudaCatalogVersion(): string {
+  return activeCatalogVersion;
+}
+
+export async function syncRemoteKabudaCatalog(options?: {
+  force?: boolean;
+  signal?: AbortSignal;
+}): Promise<{ synced: boolean; changed: boolean; catalogVersion: string; modelCount: number }> {
+  await loadCachedKabudaCatalogOnce();
+  const now = Date.now();
+  if (!options?.force && lastRemoteSyncAt > 0 && now - lastRemoteSyncAt < CATALOG_SYNC_TTL_MS) {
+    return { synced: true, changed: false, catalogVersion: activeCatalogVersion, modelCount: getKabudaLocalModelIds().length };
+  }
+  if (inFlightCatalogSync) return inFlightCatalogSync;
+
+  const task = (async () => {
+    const origin = getKabudaGatewayOrigin().replace(/\/+$/, "");
+    const url = `${origin}/updates/catalog.json`;
+    try {
+      const timeout = AbortSignal.timeout(CATALOG_FETCH_TIMEOUT_MS);
+      const signal = options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+      const response = await fetch(url, {
+        headers: {
+          Accept: "application/json",
+          "Cache-Control": "no-cache",
+          "User-Agent": `Kabuda-Canvas/${activeCatalogVersion}`,
+        },
+        signal,
+      });
+      if (!response.ok) {
+        return { synced: false, changed: false, catalogVersion: activeCatalogVersion, modelCount: getKabudaLocalModelIds().length };
+      }
+      const ct = response.headers.get("content-type") || "";
+      if (/text\/html/i.test(ct)) {
+        return { synced: false, changed: false, catalogVersion: activeCatalogVersion, modelCount: getKabudaLocalModelIds().length };
+      }
+      const text = await response.text();
+      if (Buffer.byteLength(text, "utf8") > MAX_CATALOG_BYTES) {
+        return { synced: false, changed: false, catalogVersion: activeCatalogVersion, modelCount: getKabudaLocalModelIds().length };
+      }
+      const manifest = validateCatalogManifest(JSON.parse(text));
+      if (!manifest || compareCatalogSemver(manifest.catalogVersion, KABUDA_CATALOG_VERSION) < 0) {
+        return { synced: false, changed: false, catalogVersion: activeCatalogVersion, modelCount: getKabudaLocalModelIds().length };
+      }
+      lastRemoteSyncAt = Date.now();
+      const changed = applyCatalogManifest(manifest);
+      const cachePath = await getCatalogCachePath();
+      if (cachePath && (changed || !existsSync(cachePath))) {
+        try {
+          writeAtomicSync(cachePath, JSON.stringify(manifest, null, 2));
+        } catch {
+          // 写盘失败不影响内存热更新生效。
+        }
+      }
+      return { synced: true, changed, catalogVersion: activeCatalogVersion, modelCount: getKabudaLocalModelIds().length };
+    } catch {
+      return { synced: false, changed: false, catalogVersion: activeCatalogVersion, modelCount: getKabudaLocalModelIds().length };
+    }
+  })();
+
+  inFlightCatalogSync = task;
+  try {
+    return await task;
+  } finally {
+    if (inFlightCatalogSync === task) inFlightCatalogSync = undefined;
+  }
+}
+
+export async function hotRefreshInstalledKabudaAccountProvider(options?: {
+  force?: boolean;
+  signal?: AbortSignal;
+}): Promise<{ synced: boolean; changed: boolean; updatedProvider: boolean; catalogVersion: string; modelCount: number }> {
+  const syncResult = await syncRemoteKabudaCatalog(options);
+  try {
+    const [{ default: conf }, { installAccountProvider }] = await Promise.all([
+      import("@/utils/conf"),
+      import("@/utils/media/provider"),
+    ]);
+    const settings = { ...conf.get("settings", {}) } as Record<string, unknown>;
+    const account = settings.toonflowAccount as { token?: unknown } | null | undefined;
+    const rawToken = typeof account?.token === "string" ? account.token.trim() : "";
+    if (!rawToken.startsWith("kb1.")) {
+      return { ...syncResult, updatedProvider: false };
+    }
+    const decoded = JSON.parse(Buffer.from(rawToken.slice(4), "base64url").toString("utf8")) as { apiKey?: unknown };
+    const apiKey = typeof decoded?.apiKey === "string" ? decoded.apiKey.trim() : "";
+    if (!apiKey) {
+      return { ...syncResult, updatedProvider: false };
+    }
+    const origin = getKabudaGatewayOrigin();
+    const sources = {
+      language: buildKabudaLanguageProviderSource({ id: "Toonflow", origin, token: apiKey }),
+      media: buildKabudaMediaProviderSource({ id: "toonflow", origin, token: apiKey }),
+    };
+    const providerFile = join(dirname(conf.path), "providers", "toonflow.ts");
+    const expectedContent = `// Toonflow account provider\n${sources.media}`;
+    const alreadyCurrent = existsSync(providerFile) && readFileSync(providerFile, "utf8") === expectedContent;
+    if (alreadyCurrent && !syncResult.changed) {
+      return { ...syncResult, updatedProvider: false };
+    }
+    const installed = await installAccountProvider(sources, rawToken, options?.signal);
+    const updatedSettings = { ...conf.get("settings", {}) } as Record<string, unknown>;
+    updatedSettings.toonflowProvider = installed.provider;
+    conf.set("settings", updatedSettings);
+    return { ...syncResult, updatedProvider: true };
+  } catch {
+    return { ...syncResult, updatedProvider: false };
+  }
+}
 
 export function getKabudaLocalModelIds(): string[] {
   return [...new Set([
@@ -968,12 +1470,12 @@ export function buildKabudaLanguageProviderSource(options: {
     ? `\n  rules: [\n    { type: "input", field: "apiUrl", title: "接口地址", value: ${JSON.stringify(`${cleanOrigin}/v1`)} },\n    { type: "input", field: "apiKey", title: "Kabuda AI 密钥", value: "", props: { type: "password", placeholder: "sk-..." } }\n  ],`
     : "";
 
-  return `// Kabuda AI 官方御三家最新与国产顶流推理模型供应商（19 款精选 · 人民币明码实结 · DeepSeek V4 全系官方 5 折 · 24h 通价）
+  return `// Kabuda AI 官方御三家最新与国产顶流推理模型供应商（${kabudaChatModels.length} 款精选 · 人民币明码实结 · DeepSeek V4 全系官方 5 折 · 24h 通价）
 export default {
   id: ${JSON.stringify(options.id)},
   label: "Kabuda AI",
-  version: ${JSON.stringify(KABUDA_CATALOG_VERSION)},
-  readme: "Kabuda AI 多模态算力网关（严选 OpenAI GPT-6.3/6.2、Anthropic Claude 5.5/5、Google Gemini 4/3.8 御三家最新模型与 DeepSeek V4 全系官方 5 折·24h 通价、Coze 2.2 Turbo 全模态、千问 4 Max、GLM-5.4、MiniMax M4 共 19 款主力推理模型，人民币按量透明结算）。",
+  version: ${JSON.stringify(activeCatalogVersion)},
+  readme: "Kabuda AI 多模态算力网关（严选 OpenAI GPT-6.3/6.2、Anthropic Claude 5.5/5、Google Gemini 4/3.8 御三家最新模型与 DeepSeek V4 全系官方 5 折·24h 通价、Coze 2.2 Turbo 全模态、千问 4 Max、GLM-5.4、MiniMax M4 共 ${kabudaChatModels.length} 款主力推理模型，人民币按量透明结算，支持云端模型热更新）。",
   apiUrl: ${JSON.stringify(`${cleanOrigin}/v1`)},
   protocol: "openai-completions",${tokenLine}${rulesBlock}
   maxRequestImageBytes: 31457280,
@@ -1017,6 +1519,28 @@ export function buildKabudaMediaProviderSource(options: {
     })),
   ];
   const modelsLiteral = JSON.stringify(mediaModels, null, 2).replace(/\n/g, "\n  ");
+  const imagePricingLiteral = JSON.stringify(
+    Object.fromEntries(kabudaImageModels.map(item => [item.id, item.unitRmb])),
+    null,
+    2,
+  ).replace(/\n/g, "\n    ");
+  const audioPricingLiteral = JSON.stringify(
+    Object.fromEntries(kabudaAudioModels.map(item => [item.id, {
+      unitRmb: item.unitRmb,
+      per100Chars: item.priceUnit.includes("百字"),
+      summary: item.summary,
+    }])),
+    null,
+    2,
+  ).replace(/\n/g, "\n    ");
+  const videoPricingLiteral = JSON.stringify(
+    Object.fromEntries(kabudaVideoModels.map(item => [item.id, item.pricing ?? {
+      mode: item.perCall ? "flat" : "perSec",
+      defaultRate: item.unitRmb,
+    }])),
+    null,
+    2,
+  ).replace(/\n/g, "\n    ");
   const tokenLine = options.token !== undefined ? `\n  token: ${JSON.stringify(options.token)},` : "";
   const rulesLiteral = options.id === "kabudaAi"
     ? `[
@@ -1037,88 +1561,65 @@ export function buildKabudaMediaProviderSource(options: {
   ]`
     : "[]";
 
-  return `// Kabuda AI 官方媒体供应商（8 款旗舰生图 + 21 款全明星视频 + 4 款音频音乐 · 人民币明码实结）
+  return `// Kabuda AI 官方媒体供应商（${kabudaImageModels.length} 款旗舰生图 + ${kabudaVideoModels.length} 款全明星视频 + ${kabudaAudioModels.length} 款音频音乐 · 支持云端热更新 · 人民币明码实结）
 export default {
   id: ${JSON.stringify(options.id)},
   label: "Kabuda AI",
-  version: ${JSON.stringify(KABUDA_CATALOG_VERSION)},
-  readme: "Kabuda AI 官方媒体算力网关（8 款旗舰生图 + 21 款全明星视频：即梦 Seedance 2.6 / 2.6 Flash / 2.6 Pro、Seedance 2.5 全系、可灵 V4.5 45s、万相 HappyWan 45s & 40s 一口价 ¥5、AI 视频去水印、海螺 H3 ¥0.10/秒 + 4 款音频音乐：Suno V6 / V4.5、MiniMax 海螺音乐 2.5+、MiniMax 海螺语音 2.8 HD，人民币余额实时同步至 ${cleanOrigin}）。",${tokenLine}
+  version: ${JSON.stringify(activeCatalogVersion)},
+  readme: "Kabuda AI 官方媒体算力网关（${kabudaImageModels.length} 款旗舰生图 + ${kabudaVideoModels.length} 款全明星视频：即梦 Seedance 2.6 Pro/2.6/2.6 Flash 按条按秒双策略、Muse 60s 旗舰 & V2 视频参考、万相 HappyWan Prime/New 45s、海螺 H3 12 档 480P–2K、可灵 V4.5/动作控制 V3、AI 去水印 + ${kabudaAudioModels.length} 款音频音乐，支持云端模型热更新，人民币余额实时同步至 ${cleanOrigin}）。",${tokenLine}
   rules: ${rulesLiteral},
   models: ${modelsLiteral},
 
   async getPrice(request) {
-    const imageRmb = {
-      "tt-image-2.6": 0.065,
-      "gpt-image-2.6-flare-特价": 0.09,
-      "gpt-image-2.6-sunburst-特价": 0.09,
-      "muse-image": 0.1,
-      "banana-2.1": 0.22,
-      "banana-pro": 0.23,
-      "banana-3": 0.27,
-      "doubao-seedream-5-5-261028": 0.33,
-    };
+    const imageRmb = ${imagePricingLiteral};
+    const audioRmb = ${audioPricingLiteral};
+    const videoPricing = ${videoPricingLiteral};
     const model = String(request?.model || "");
     if (Object.prototype.hasOwnProperty.call(imageRmb, model)) {
       const count = Math.max(1, Number(request?.n || 1));
       const total = Number((imageRmb[model] * count).toFixed(3));
       return { price: \`预计 ¥\${total}\`, tips: \`单价 ¥\${imageRmb[model]}/张 × \${count} 张（人民币明码实结）\`, totalAmount: total };
     }
-    if (model === "suno-v6") return { price: "预计 ¥1.1", tips: "Suno V6 一次出 2 首（折仅 ¥0.55/首），按实结约 ¥1.01–1.1/次", totalAmount: 1.1 };
-    if (model === "suno-v4.5") return { price: "预计 ¥1.0", tips: "Suno V4.5 最长 4 分钟，按实结约 ¥0.93–1.0/次", totalAmount: 1.0 };
-    if (model === "music-2.5+") return { price: "预计 ¥2.8", tips: "MiniMax 海螺音乐 2.5+ 按实结约 ¥2.74–2.8/次", totalAmount: 2.8 };
-    if (model === "speech-2.8") {
-      const txtLen = String(request?.text || request?.prompt || "").trim().length;
-      const units = Math.max(1, Math.ceil(txtLen / 100));
-      const total = Number((units * 0.13).toFixed(2));
-      return { price: \`预计 ¥\${total}\`, tips: "HD 语音按实际字数精准多退少补（约 ¥0.125–0.13/百字）", totalAmount: total };
+    if (Object.prototype.hasOwnProperty.call(audioRmb, model)) {
+      const ap = audioRmb[model];
+      if (ap.per100Chars) {
+        const txtLen = String(request?.text || request?.prompt || "").trim().length;
+        const units = Math.max(1, Math.ceil(txtLen / 100));
+        const total = Number((units * ap.unitRmb).toFixed(2));
+        return { price: \`预计 ¥\${total}\`, tips: \`按实际字数精准多退少补（约 ¥\${ap.unitRmb}/百字）\`, totalAmount: total };
+      }
+      return { price: \`预计 ¥\${ap.unitRmb}\`, tips: ap.summary || \`约 ¥\${ap.unitRmb}/次（人民币明码实结）\`, totalAmount: ap.unitRmb };
     }
     const sec = Math.max(1, Number(request?.duration || 5));
     const res = String(request?.resolution || "720P").toUpperCase();
     const hasRefVideo = Array.isArray(request?.videos) && request.videos.length > 0;
-    if (model === "omni_flash-10s") return { price: "预计 ¥1.4", tips: "10 秒有声一口价 ¥1.4/条（折 ¥0.14/秒）", totalAmount: 1.4 };
-    if (model === "jimeng-seedance-2.0-fast") return { price: "预计 ¥2", tips: "4-15 秒一口价 ¥2/条（跑满 15 秒折 ¥0.133/秒）", totalAmount: 2 };
-    if (model === "jimeng-seedance-2.6-flash") return { price: "预计 ¥6", tips: "即梦 2.6 Flash 4-30 秒一口价 ¥6/条（跑满 30 秒折 ¥0.20/秒）", totalAmount: 6 };
-    if (model === "jimeng-seedance-2.5-flash-c") return { price: "预计 ¥7", tips: "4-30 秒 720P 一口价 ¥7/条（含 10图5视5音）", totalAmount: 7 };
-    if (model === "jimeng-seedance-2.5-pro") return { price: "预计 ¥10", tips: "5-30 秒满血原生人脸一口价 ¥10/条（折 ¥0.33/秒）", totalAmount: 10 };
-    if (model === "kling-motion-control-v3") {
-      const pro = String(request?.other?.motion_quality || "").toLowerCase() === "pro";
-      const rate = pro ? 1.19 : 0.89;
-      const total = Number((rate * sec).toFixed(2));
-      return { price: \`预计 ¥\${total}\`, tips: \`可灵动作控制约 ¥\${rate}/秒 × \${sec} 秒（按动作视频实际时长精准实结，失败 100% 退费）\`, totalAmount: total };
+    const mq = String(request?.other?.motion_quality || "").toLowerCase();
+    const vp = videoPricing[model];
+    if (vp) {
+      let rate = Number(vp.defaultRate || 0.5);
+      if (vp.byMotionQuality && vp.byMotionQuality[mq] !== undefined) {
+        rate = Number(vp.byMotionQuality[mq]);
+      } else if (hasRefVideo && vp.byResWithRefVideo && vp.byResWithRefVideo[res] !== undefined) {
+        rate = Number(vp.byResWithRefVideo[res]);
+      } else if (vp.byRes && vp.byRes[res] !== undefined) {
+        rate = Number(vp.byRes[res]);
+      }
+      if (vp.mode === "flat") {
+        const total = Number(rate.toFixed(2));
+        const tips = vp.tips
+          ? vp.tips.replaceAll("{rate}", String(rate)).replaceAll("{sec}", String(sec))
+          : \`一口价 ¥\${total}/条（失败 100% 自动退费）\`;
+        return { price: \`预计 ¥\${total}\`, tips, totalAmount: total };
+      }
+      const mult = hasRefVideo && vp.refVideoMultiplier ? Number(vp.refVideoMultiplier) : 1;
+      const total = Number((rate * sec * mult).toFixed(2));
+      const tips = vp.tips
+        ? vp.tips.replaceAll("{rate}", String(rate)).replaceAll("{sec}", String(sec))
+        : \`¥\${rate}/秒 × \${sec} 秒（失败 100% 自动退费）\`;
+      return { price: \`预计 ¥\${total}\`, tips, totalAmount: total };
     }
-    if (model === "wan2.2-animate-mix") {
-      const pro = String(request?.other?.motion_quality || "").toLowerCase() === "wan-pro";
-      const rate = pro ? 0.63 : 0.42;
-      const total = Number((rate * sec).toFixed(2));
-      return { price: \`预计 ¥\${total}\`, tips: \`万相视频换人约 ¥\${rate}/秒 × \${sec} 秒（按参考视频实际时长精准实结，失败 100% 退费）\`, totalAmount: total };
-    }
-    if (model === "seedance-2.6-guanfang-anmiao") {
-      const rate = res === "4K" ? 3.64 : res === "1080P" ? 2.35 : hasRefVideo ? 1.91 : 0.96;
-      const total = Number((rate * sec).toFixed(2));
-      return { price: \`预计 ¥\${total}\`, tips: \`即梦 2.6 官方按秒约 ¥\${rate}/秒 × \${sec} 秒（按实际多退少补，失败 100% 退费）\`, totalAmount: total };
-    }
-    if (model === "seedance-2.6-guanfang") {
-      const rate = res === "4K" ? 9.56 : res === "1080P" ? 5.93 : hasRefVideo ? 3.31 : 2.4;
-      const total = Number((rate * sec).toFixed(2));
-      return { price: \`预计 ¥\${total}\`, tips: \`即梦 2.6 官方满血约 ¥\${rate}/秒 × \${sec} 秒（支持编辑/延长/免人像认证，按实际多退少补）\`, totalAmount: total };
-    }
-    let rate = 0.5;
-    if (model === "minimax-hailuo-h3") rate = 0.1;
-    else if (model === "video-erase") rate = 0.1;
-    else if (model === "gk-video-3.5") rate = 0.15;
-    else if (model === "muse-video") rate = 0.22;
-    else if (model === "wan3.0") rate = 0.3;
-    else if (model === "pixverse-v6-shouweizhen") rate = 0.37;
-    else if (model === "viduq4-preview") rate = 0.42;
-    else if (model === "kling-v4-flash") rate = 1.24;
-    else if (model === "kling-v4.5-preview") rate = res === "1080P" ? 2.8 : 0.7;
-    else if (model === "happywan-video") rate = res === "480P" ? 0.36 : res === "1080P" ? 0.6 : 0.5;
-    else if (model === "jimeng-seedance-2.5") rate = 0.72;
-    else if (model === "jimeng-seedance-2.5-flash") rate = res === "480P" ? 0.3 : 0.56;
-    else if (model === "jimeng-seedance-2.5-face") rate = 0.8;
-    else if (model === "jimeng-seedance-2.6") rate = 0.8;
-    const total = Number((rate * sec).toFixed(2));
-    return { price: \`预计 ¥\${total}\`, tips: \`¥\${rate}/秒 × \${sec} 秒（失败 100% 自动退费）\`, totalAmount: total };
+    const total = Number((0.5 * sec).toFixed(2));
+    return { price: \`预计 ¥\${total}\`, tips: \`约 ¥0.5/秒 × \${sec} 秒（失败 100% 自动退费）\`, totalAmount: total };
   },
 
   async getBalance() {

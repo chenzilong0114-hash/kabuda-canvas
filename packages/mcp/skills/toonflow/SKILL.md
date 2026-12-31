@@ -1,13 +1,13 @@
 ---
 name: toonflow
-description: 通过 Kabuda Canvas（原 Toonflow）MCP 操作工作区、实时画布、节点、文档和媒体生成，以及管理插件、技能和 52 款全明星模型（含透明底 PNG / SVG / GIF 与 Seedance 2.6）。当用户希望控制正在运行的 Kabuda Canvas 或修改其中的内容与配置时使用。
+description: 通过 Kabuda Canvas（原 Toonflow）MCP 操作工作区、实时画布、节点、文档和媒体生成，以及管理插件、技能和 57 款全明星模型（含透明底 PNG / SVG / GIF、Seedance 2.6 双策略、Muse 60s 视频参考与云端热更新）。当用户希望控制正在运行的 Kabuda Canvas 或修改其中的内容与配置时使用。
 ---
 
 # Kabuda Canvas MCP 操作指南与内置规则
 
 通过已连接的 Kabuda Canvas MCP（服务名 `kabuda-canvas` 或 `toonflow`）执行操作。外部 Agent 默认直接调用工具；用户需要委托内置 Agent 时再调用 `runAgent`。
 
-## 核心内置规则（免断连 · 透明底/SVG · 52 模型人民币选型）
+## 核心内置规则（免断连 · 透明底/SVG · 57 模型人民币选型）
 
 ### 1. MCP 自愈与免刷新
 - 本服务采用 **无状态 Streamable HTTP**（默认 `http://127.0.0.1:10588/mcp`）与 **待机自愈 Stdio 桥接**，新开对话、切换会话或重启 Kabuda Canvas 均**无需手动刷新 MCP**。
@@ -21,11 +21,11 @@ description: 通过 Kabuda Canvas（原 Toonflow）MCP 操作工作区、实时�
 - **SVG 矢量与 GIF 动图（同价 ¥0.065/张）**：**`tt-image-2.6`** 支持 `other.output_format = "svg"`（矢量图）、`"gif"`（动图）、`"png"`、`"webp"`、`"jpeg"`。
 - **高级生图参数**：`banana-3` / `banana-2.1` 支持 `other.thinkingLevel`（`"minimal"` / `"medium"` / `"high"`）与 `other.web_search: true`。
 
-### 3. 52 款模型人民币（¥）选型与避坑
-- **视频推荐（失败 100% 自动全额退费）**：
-  - 原视频参考 / 局部编辑 / 延长：**`jimeng-seedance-2.6-pro`**（4–30s 一口价 **¥10/条**，20图+10视+10音，参考视频 0 加价）；
-  - 10–30s 极速高性价比（文/图生）：**`jimeng-seedance-2.6-flash`**（4–30s 一口价 **¥6/条**，不支持参考视频）或 **`happywan-20s`**（4–40s 一口价 **¥5/条**，50图+10视+10音，0 加价）；
-  - 短镜按秒精修：**`jimeng-seedance-2.6`**（¥0.80/秒）、**`minimax-hailuo-h3`**（¥0.10/秒，10s 仅 ¥1）、**`kling-v4.5-preview`**（45s 原生音，480p 试镜约 ¥0.68/秒）；
+### 3. 57 款模型人民币（¥）选型与避坑
+- **视频推荐（26 款 · 支持云端热更新 · 失败 100% 自动全额退费）**：
+  - **即梦 2.6 旗舰（按条 / 按秒）**：**`jimeng-seedance-2.6-pro`**（4–30s 一口价 **720P ¥9 / 1080P ¥12**，30图+10视+10音，参考视频 0 加价）；**`jimeng-seedance-2.6`**（5–30s 按秒 **¥0.80/秒**，30图+10音，不支持参考视频）；官方 4K/编辑/延长选 **`seedance-2.6-guanfang-anmiao`** / **`seedance-2.6-guanfang`**；
+  - **即梦 2.6 Flash（按条 / 按秒 · 分辨率自动路由）**：**`jimeng-seedance-2.6-flash`**（4–30s 一口价：**480P ¥3/条**含 10图+5音+**5视频**，**720P ¥6.6/条**含 10图+5音）；**`jimeng-seedance-2.6-flash-s`**（4–30s 按秒：**480P ¥0.20/秒**含 10图+5音+**5视频**，**720P ¥0.30/秒**含 10图+5音）；
+  - **超长镜与高性价比视频**：**`muse-video`**（5–60s，6画幅，**30图+10视+10音**，仅 **¥0.12/秒**）、**`muse-video-v2`**（5–60s，20图+5视+5音，**¥0.12/秒**）、**`happywan-video`**（4–45s，50图+10视+10音，480P ¥0.40 / 720P ¥0.60 / 1080P ¥1.20 每秒，带参考视频等额加价）、**`happywan-new`**（4–45s，50图+10音，480P ¥0.30 / 720P ¥0.50 / 1080P ¥0.90 每秒）、**`minimax-hailuo-h3`**（3–15s，12档 480P–2K，**¥0.10–0.16/秒**）、**`kling-v4.5-preview`**（45s 原生音，480p 试镜约 ¥0.68/秒）；
   - AI 去水印 / 去硬字幕：**`video-erase`**（低至 ¥0.03–0.10/秒）。
   - 视频提示词中引用多素材时支持 `{{ref 1}}` / `{{ref 2}}`（画布自动转译为 `@图片1`/`@视频1`/`@音频1`）或直接手写 `@视频1` / `@图片1` / `@音频1`。
 - **图片推荐**：4K 极致省钱精修 **`gpt-image-2.6-sunburst-特价` / `gpt-image-2.6-flare-特价`**（¥0.09/张 4K 同价）；8K 14 图锁脸 **`banana-3`**（¥0.27/张）；透明底/文字排版/SVG/GIF **`tt-image-2.6`**（¥0.065/张）；2K 中文海报 **`doubao-seedream-5-5-261028`**（¥0.33/张）。
